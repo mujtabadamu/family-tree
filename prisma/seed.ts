@@ -20,4 +20,9 @@ async function main() {
   console.log(`Admin ready: ${email}`)
 }
 
-main().catch(e => { console.error(e); process.exit(1) }).finally(() => db.$disconnect())
+main()
+  .catch(e => {
+    console.error(e)
+    process.exit(1)
+  })
+  .finally(() => db.$disconnect())

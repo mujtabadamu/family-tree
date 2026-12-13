@@ -8,8 +8,7 @@ import { dateSortKey, dateYear } from '@/lib/gedcom/dates'
 import { personInput, formDataToPerson, RELATIONS, type Relation } from '@/lib/validation'
 
 export type ActionResult<T = undefined> =
-  | { ok: true; data?: T }
-  | { ok: false; error: string; fieldErrors?: Record<string, string> }
+  { ok: true; data?: T } | { ok: false; error: string; fieldErrors?: Record<string, string> }
 
 async function guard<T>(fn: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   try {
@@ -31,7 +30,9 @@ function parsePerson(fd: FormData) {
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {}
     for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0] ?? 'form')] = issue.message
-    return { error: { ok: false as const, error: Object.values(fieldErrors)[0] ?? 'Please check the form', fieldErrors } }
+    return {
+      error: { ok: false as const, error: Object.values(fieldErrors)[0] ?? 'Please check the form', fieldErrors },
+    }
   }
   const p = parsed.data
   const data = {
@@ -67,7 +68,10 @@ export async function updatePerson(id: string, fd: FormData): Promise<ActionResu
  * ("new" or empty = a family with only this parent).
  */
 export async function addRelative(
-  personId: string, relation: Relation, fd: FormData, opts: { existingId?: string; familyId?: string } = {},
+  personId: string,
+  relation: Relation,
+  fd: FormData,
+  opts: { existingId?: string; familyId?: string } = {},
 ): Promise<ActionResult<{ id: string }>> {
   return guard(async () => {
     await requireRole('EDITOR')
@@ -91,11 +95,13 @@ export async function addRelative(
       const other = await tx.person.findUniqueOrThrow({ where: { id: otherId }, select: { id: true, sex: true } })
 
       const parentFamilyOf = async (childId: string) =>
-        (await tx.familyChild.findFirst({
-          where: { childId },
-          orderBy: [{ pedigree: { sort: 'asc', nulls: 'first' } }],
-          include: { family: true },
-        }))?.family
+        (
+          await tx.familyChild.findFirst({
+            where: { childId },
+            orderBy: [{ pedigree: { sort: 'asc', nulls: 'first' } }],
+            include: { family: true },
+          })
+        )?.family
 
       const addChild = async (familyId: string, childId: string) => {
         const exists = await tx.familyChild.findUnique({ where: { familyId_childId: { familyId, childId } } })
@@ -117,9 +123,7 @@ export async function addRelative(
             // Join an existing partnership of the other parent if it has the free slot,
             // otherwise start a new family.
             const otherSlot = slot === 'partner1Id' ? 'partner2Id' : 'partner1Id'
-            const reuse = !fam
-              ? await tx.family.findFirst({ where: { [slot]: otherId, [otherSlot]: null } })
-              : null
+            const reuse = !fam ? await tx.family.findFirst({ where: { [slot]: otherId, [otherSlot]: null } }) : null
             const famId = reuse?.id ?? (await tx.family.create({ data: { [slot]: otherId } })).id
             await addChild(famId, personId)
           }
@@ -127,7 +131,12 @@ export async function addRelative(
         }
         case 'spouse': {
           const exists = await tx.family.findFirst({
-            where: { OR: [{ partner1Id: personId, partner2Id: otherId }, { partner1Id: otherId, partner2Id: personId }] },
+            where: {
+              OR: [
+                { partner1Id: personId, partner2Id: otherId },
+                { partner1Id: otherId, partner2Id: personId },
+              ],
+            },
           })
           if (!exists) {
             const anchorFirst = anchor.sex === 'M' || (anchor.sex === 'U' && other.sex !== 'M')
@@ -149,11 +158,20 @@ export async function addRelative(
           }
           if (!famId) {
             const single = await tx.family.findFirst({
-              where: { OR: [{ partner1Id: personId, partner2Id: null }, { partner2Id: personId, partner1Id: null }] },
+              where: {
+                OR: [
+                  { partner1Id: personId, partner2Id: null },
+                  { partner2Id: personId, partner1Id: null },
+                ],
+              },
             })
-            famId = single?.id ?? (await tx.family.create({
-              data: anchor.sex === 'F' ? { partner2Id: personId } : { partner1Id: personId },
-            })).id
+            famId =
+              single?.id ??
+              (
+                await tx.family.create({
+                  data: anchor.sex === 'F' ? { partner2Id: personId } : { partner1Id: personId },
+                })
+              ).id
           }
           await addChild(famId, otherId)
           break

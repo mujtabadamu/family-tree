@@ -17,7 +17,9 @@ const yearOf = (s?: string) => {
 
 /** Every person in the tree as a sortable, filterable table (virtualised for big trees). */
 export function ListView({
-  graph, selectedId, onOpen,
+  graph,
+  selectedId,
+  onOpen,
 }: {
   graph: FamilyGraph
   selectedId?: string
@@ -64,20 +66,31 @@ export function ListView({
           <span className="flex items-center gap-1 rounded-xl border border-line bg-card p-1 text-[13px] shadow-card">
             <ArrowDownUp className="mx-1.5 size-3.5 text-muted" />
             {(['name', 'born', 'died'] as const).map(k => (
-              <button key={k} onClick={() => setSort(k)} aria-pressed={sort === k}
-                className={cn('h-8 rounded-lg px-3 font-medium capitalize transition', sort === k ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-ink/5')}>
+              <button
+                key={k}
+                onClick={() => setSort(k)}
+                aria-pressed={sort === k}
+                className={cn(
+                  'h-8 rounded-lg px-3 font-medium capitalize transition',
+                  sort === k ? 'bg-brand-soft text-brand' : 'text-muted hover:bg-ink/5',
+                )}
+              >
                 {k === 'name' ? 'Surname' : k}
               </button>
             ))}
           </span>
           <span className="ml-auto text-[13px] text-muted tabular">
-            <b className="font-semibold text-ink">{rows.length.toLocaleString()}</b> of {all.length.toLocaleString()} people
+            <b className="font-semibold text-ink">{rows.length.toLocaleString()}</b> of {all.length.toLocaleString()}{' '}
+            people
           </span>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-card">
           <div className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)] gap-3 border-b border-line bg-paper/60 px-4 py-2.5 text-[11.5px] font-semibold uppercase tracking-wide text-muted max-sm:grid-cols-[minmax(0,1fr)_5rem]">
-            <span>Name</span><span>Born</span><span className="max-sm:hidden">Birth place</span><span className="max-sm:hidden">Died</span>
+            <span>Name</span>
+            <span>Born</span>
+            <span className="max-sm:hidden">Birth place</span>
+            <span className="max-sm:hidden">Died</span>
           </div>
           <div
             className="scrollbar-thin relative flex-1 overflow-y-auto"
@@ -102,12 +115,19 @@ export function ListView({
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-3">
-                    <span className={cn('rounded-md border-2', p.sex === 'M' ? 'border-male' : p.sex === 'F' ? 'border-female' : 'border-line-strong')}>
+                    <span
+                      className={cn(
+                        'rounded-md border-2',
+                        p.sex === 'M' ? 'border-male' : p.sex === 'F' ? 'border-female' : 'border-line-strong',
+                      )}
+                    >
                       <Silhouette sex={p.sex} className="size-8 rounded-[4px]" />
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate font-semibold text-ink">{displayName(p)}</span>
-                      {!p.born && !p.died && !p.living && !p.hidden && <span className="block text-xs text-muted">Deceased</span>}
+                      {!p.born && !p.died && !p.living && !p.hidden && (
+                        <span className="block text-xs text-muted">Deceased</span>
+                      )}
                       {p.living && <span className="block text-xs text-muted">Living</span>}
                     </span>
                   </span>

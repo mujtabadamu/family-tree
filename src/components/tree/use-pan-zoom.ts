@@ -7,7 +7,11 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 
-export interface Camera { x: number; y: number; k: number }
+export interface Camera {
+  x: number
+  y: number
+  k: number
+}
 
 const MIN_K = 0.15
 const MAX_K = 2
@@ -18,48 +22,66 @@ export function usePanZoom() {
   const cam = useRef<Camera>({ x: 0, y: 0, k: 1 })
   const dragged = useRef(false)
 
-  const apply = useCallback((animate = false) => {
-    const el = world.current
-    if (!el) return
-    el.style.transition = animate ? 'transform 450ms cubic-bezier(.2,.8,.2,1)' : 'none'
-    const { x, y, k } = cam.current
-    el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${k})`
-    el.style.setProperty('--zoom', String(k))
-  }, [world])
+  const apply = useCallback(
+    (animate = false) => {
+      const el = world.current
+      if (!el) return
+      el.style.transition = animate ? 'transform 450ms cubic-bezier(.2,.8,.2,1)' : 'none'
+      const { x, y, k } = cam.current
+      el.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${k})`
+      el.style.setProperty('--zoom', String(k))
+    },
+    [world],
+  )
 
-  const zoomAt = useCallback((factor: number, px: number, py: number, animate = false) => {
-    const c = cam.current
-    const k = Math.min(MAX_K, Math.max(MIN_K, c.k * factor))
-    const f = k / c.k
-    cam.current = { k, x: px - (px - c.x) * f, y: py - (py - c.y) * f }
-    apply(animate)
-  }, [apply])
+  const zoomAt = useCallback(
+    (factor: number, px: number, py: number, animate = false) => {
+      const c = cam.current
+      const k = Math.min(MAX_K, Math.max(MIN_K, c.k * factor))
+      const f = k / c.k
+      cam.current = { k, x: px - (px - c.x) * f, y: py - (py - c.y) * f }
+      apply(animate)
+    },
+    [apply],
+  )
 
   /** Centre a world point in the viewport (optionally at a new zoom). */
-  const centerOn = useCallback((wx: number, wy: number, k = cam.current.k, animate = true) => {
-    const vp = viewport.current
-    if (!vp) return
-    const { width, height } = vp.getBoundingClientRect()
-    cam.current = { k, x: width / 2 - wx * k, y: height / 2 - wy * k }
-    apply(animate)
-  }, [apply, viewport])
+  const centerOn = useCallback(
+    (wx: number, wy: number, k = cam.current.k, animate = true) => {
+      const vp = viewport.current
+      if (!vp) return
+      const { width, height } = vp.getBoundingClientRect()
+      cam.current = { k, x: width / 2 - wx * k, y: height / 2 - wy * k }
+      apply(animate)
+    },
+    [apply, viewport],
+  )
 
-  const fit = useCallback((b: { minX: number; maxX: number; minY: number; maxY: number }, animate = true) => {
-    const vp = viewport.current
-    if (!vp) return
-    const { width, height } = vp.getBoundingClientRect()
-    const pad = 80
-    // Never shrink so far that names become unreadable.
-    const k = Math.min(1.1, Math.max(0.3, Math.min((width - pad) / (b.maxX - b.minX || 1), (height - pad) / (b.maxY - b.minY || 1))))
-    centerOn((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, k, animate)
-  }, [centerOn, viewport])
+  const fit = useCallback(
+    (b: { minX: number; maxX: number; minY: number; maxY: number }, animate = true) => {
+      const vp = viewport.current
+      if (!vp) return
+      const { width, height } = vp.getBoundingClientRect()
+      const pad = 80
+      // Never shrink so far that names become unreadable.
+      const k = Math.min(
+        1.1,
+        Math.max(0.3, Math.min((width - pad) / (b.maxX - b.minX || 1), (height - pad) / (b.maxY - b.minY || 1))),
+      )
+      centerOn((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, k, animate)
+    },
+    [centerOn, viewport],
+  )
 
-  const zoomBy = useCallback((factor: number) => {
-    const vp = viewport.current
-    if (!vp) return
-    const { width, height } = vp.getBoundingClientRect()
-    zoomAt(factor, width / 2, height / 2, true)
-  }, [viewport, zoomAt])
+  const zoomBy = useCallback(
+    (factor: number) => {
+      const vp = viewport.current
+      if (!vp) return
+      const { width, height } = vp.getBoundingClientRect()
+      zoomAt(factor, width / 2, height / 2, true)
+    },
+    [viewport, zoomAt],
+  )
 
   useEffect(() => {
     const vp = viewport.current
@@ -83,8 +105,12 @@ export function usePanZoom() {
       } else if (pointers.size === 2) {
         const [a, b] = [...pointers.values()]
         pinch = {
-          dist: Math.hypot(a.x - b.x, a.y - b.y), k: cam.current.k, cx: cam.current.x, cy: cam.current.y,
-          mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2,
+          dist: Math.hypot(a.x - b.x, a.y - b.y),
+          k: cam.current.k,
+          cx: cam.current.x,
+          cy: cam.current.y,
+          mx: (a.x + b.x) / 2,
+          my: (a.y + b.y) / 2,
         }
         start = null
       }
@@ -97,13 +123,15 @@ export function usePanZoom() {
         const [a, b] = [...pointers.values()]
         const dist = Math.hypot(a.x - b.x, a.y - b.y)
         const k = Math.min(MAX_K, Math.max(MIN_K, pinch.k * (dist / pinch.dist)))
-        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2
+        const mx = (a.x + b.x) / 2,
+          my = (a.y + b.y) / 2
         const f = k / pinch.k
         cam.current = { k, x: mx - (pinch.mx - pinch.cx) * f, y: my - (pinch.my - pinch.cy) * f }
         dragged.current = true
         apply()
       } else if (start) {
-        const dx = p.x - start.x, dy = p.y - start.y
+        const dx = p.x - start.x,
+          dy = p.y - start.y
         if (!dragged.current && Math.hypot(dx, dy) < 5) return
         if (!dragged.current) vp.setPointerCapture(e.pointerId)
         dragged.current = true
@@ -115,8 +143,10 @@ export function usePanZoom() {
     const onUp = (e: PointerEvent) => {
       pointers.delete(e.pointerId)
       if (pointers.size < 2) pinch = null
-      if (pointers.size === 0) { start = null; vp.style.cursor = '' }
-      else if (pointers.size === 1) {
+      if (pointers.size === 0) {
+        start = null
+        vp.style.cursor = ''
+      } else if (pointers.size === 1) {
         const [p] = [...pointers.values()]
         start = { x: p.x, y: p.y, cx: cam.current.x, cy: cam.current.y }
       }

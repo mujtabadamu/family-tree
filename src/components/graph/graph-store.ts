@@ -31,11 +31,14 @@ export function loadGraph(force = false): Promise<void> {
     .then(async res => {
       if (!res.ok) throw new Error(`Could not load the tree (${res.status})`)
       const data = (await res.json()) as GraphPayload
-      if (data.version !== state.data?.version || !state.graph) set({ data, graph: new FamilyGraph(data), status: 'ready', error: undefined })
+      if (data.version !== state.data?.version || !state.graph)
+        set({ data, graph: new FamilyGraph(data), status: 'ready', error: undefined })
       else set({ status: 'ready' })
     })
     .catch(e => set({ status: state.data ? 'ready' : 'error', error: String(e.message || e) }))
-    .finally(() => { inflight = null })
+    .finally(() => {
+      inflight = null
+    })
   return inflight
 }
 
@@ -46,10 +49,15 @@ export function refreshGraph() {
 
 export function useGraph(): State {
   const snap = useSyncExternalStore(
-    cb => { listeners.add(cb); return () => listeners.delete(cb) },
+    cb => {
+      listeners.add(cb)
+      return () => listeners.delete(cb)
+    },
     () => state,
     () => state,
   )
-  useEffect(() => { void loadGraph() }, [])
+  useEffect(() => {
+    void loadGraph()
+  }, [])
   return snap
 }

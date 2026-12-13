@@ -31,7 +31,8 @@ export function exportGedcom(data: TreeData, opts: ExportOptions = {}): string {
       if (p && pid.has(p)) famsOf.set(p, [...(famsOf.get(p) || []), f.id])
     }
     for (const c of f.children) {
-      if (pid.has(c.personId)) famcOf.set(c.personId, [...(famcOf.get(c.personId) || []), { fam: f.id, pedigree: c.pedigree }])
+      if (pid.has(c.personId))
+        famcOf.set(c.personId, [...(famcOf.get(c.personId) || []), { fam: f.id, pedigree: c.pedigree }])
     }
   }
 
@@ -57,7 +58,10 @@ export function exportGedcom(data: TreeData, opts: ExportOptions = {}): string {
       if (c.sourceId && sid.has(c.sourceId)) {
         line(level, 'SOUR', sid.get(c.sourceId))
         if (c.page) line(level + 1, 'PAGE', c.page)
-        if (c.text) { line(level + 1, 'DATA'); line(level + 2, 'TEXT', c.text) }
+        if (c.text) {
+          line(level + 1, 'DATA')
+          line(level + 2, 'TEXT', c.text)
+        }
       } else if (c.text || c.page) {
         line(level, 'SOUR', [c.page, c.text].filter(Boolean).join(' — '))
       }
@@ -159,7 +163,9 @@ export function exportGedcom(data: TreeData, opts: ExportOptions = {}): string {
   return out.join('\r\n') + '\r\n'
 }
 
-function cap(s: string) { return s.charAt(0).toUpperCase() + s.slice(1) }
+function cap(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
 
 function guessFormat(url: string): string {
   const ext = url.split('?')[0].split('.').pop()?.toLowerCase()
@@ -168,7 +174,10 @@ function guessFormat(url: string): string {
 
 /** Emit a tag + value, splitting newlines into CONT and long lines into CONC. */
 function pushValue(out: string[], level: number, tag: string, value?: string) {
-  if (value === undefined || value === '') { out.push(`${level} ${tag}`); return }
+  if (value === undefined || value === '') {
+    out.push(`${level} ${tag}`)
+    return
+  }
   const paragraphs = value.replace(/\r\n?/g, '\n').split('\n')
   paragraphs.forEach((para, i) => {
     const chunks = splitChunks(para)

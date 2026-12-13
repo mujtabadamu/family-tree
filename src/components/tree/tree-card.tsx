@@ -20,7 +20,12 @@ const EASE = 'duration-500 ease-[cubic-bezier(.2,.8,.2,1)]'
  *  - pencil = edit, "+" tab below = add a relative (editors only)
  */
 export const TreeCard = memo(function TreeCard({
-  node, person, selected, relation, canEdit, horizontal,
+  node,
+  person,
+  selected,
+  relation,
+  canEdit,
+  horizontal,
 }: {
   node: LayoutNode
   person?: GPerson
@@ -44,11 +49,17 @@ export const TreeCard = memo(function TreeCard({
         className={cn(
           'tree-card absolute left-0 top-0 flex items-center gap-3 rounded-xl border-2 border-dashed bg-card/70 px-3 text-left transition-[transform,background,border-color] animate-fade-in',
           EASE,
-          rel === 'father' ? 'border-male/40 hover:border-male hover:bg-male-soft' : 'border-female/40 hover:border-female hover:bg-female-soft',
+          rel === 'father'
+            ? 'border-male/40 hover:border-male hover:bg-male-soft'
+            : 'border-female/40 hover:border-female hover:bg-female-soft',
         )}
       >
-        <span className={cn('flex size-12 shrink-0 items-center justify-center rounded-lg border border-dashed',
-          rel === 'father' ? 'border-male/40 text-male' : 'border-female/40 text-female')}>
+        <span
+          className={cn(
+            'flex size-12 shrink-0 items-center justify-center rounded-lg border border-dashed',
+            rel === 'father' ? 'border-male/40 text-male' : 'border-female/40 text-female',
+          )}
+        >
           <UserPlus className="size-5" />
         </span>
         <span className="text-sm font-semibold text-ink-soft">Add {rel}</span>
@@ -66,7 +77,11 @@ export const TreeCard = memo(function TreeCard({
     <div
       data-person={person.id}
       style={style}
-      className={cn('tree-card group absolute left-0 top-0 transition-transform animate-fade-in', EASE, (focus || selected) && 'z-10')}
+      className={cn(
+        'tree-card group absolute left-0 top-0 transition-transform animate-fade-in',
+        EASE,
+        (focus || selected) && 'z-10',
+      )}
     >
       <div
         className={cn(
@@ -80,7 +95,9 @@ export const TreeCard = memo(function TreeCard({
       >
         <Portrait person={person} />
         <div className="min-w-0 flex-1 leading-tight">
-          <p className={cn('line-clamp-2 text-[14px] font-semibold text-ink', canEdit && 'pr-4')}>{displayName(person)}</p>
+          <p className={cn('line-clamp-2 text-[14px] font-semibold text-ink', canEdit && 'pr-4')}>
+            {displayName(person)}
+          </p>
           {years && <p className="mt-1 truncate text-[12.5px] text-muted tabular">{years}</p>}
           {relation && <p className="mt-0.5 truncate text-[11.5px] font-semibold text-brand">{relation}</p>}
         </div>
@@ -106,7 +123,9 @@ export const TreeCard = memo(function TreeCard({
           <span className={cn('h-2.5 w-3.5 rounded-full', person.sex === 'F' ? 'bg-male/70' : 'bg-female/70')} />
           <span className="h-px w-1.5 bg-line-strong" />
           <span className={cn('h-2.5 w-3.5 rounded-full', person.sex === 'F' ? 'bg-female/70' : 'bg-male/70')} />
-          {node.partners > 1 && <span className="ml-0.5 text-[10px] font-semibold text-muted tabular">{node.partners}</span>}
+          {node.partners > 1 && (
+            <span className="ml-0.5 text-[10px] font-semibold text-muted tabular">{node.partners}</span>
+          )}
         </span>
       )}
 
@@ -132,7 +151,8 @@ export const TreeCard = memo(function TreeCard({
             canEdit ? 'left-4' : 'left-1/2 -translate-x-1/2',
           )}
         >
-          <ChevronDown className="size-3.5" />{node.moreDown}
+          <ChevronDown className="size-3.5" />
+          {node.moreDown}
         </span>
       )}
 
@@ -158,8 +178,15 @@ function Portrait({ person }: { person: GPerson }) {
   const box = 'size-[60px] shrink-0 rounded-lg'
   if (person.photo && !failed && /^(https?:\/\/|\/)/i.test(person.photo)) {
     return (
-      <img src={person.photo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
-        onError={() => setFailed(true)} className={cn(box, 'bg-ink/5 object-cover')} />
+      <img
+        src={person.photo}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className={cn(box, 'bg-ink/5 object-cover')}
+      />
     )
   }
   return <Silhouette sex={person.sex} className={box} />

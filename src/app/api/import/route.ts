@@ -30,7 +30,13 @@ export async function POST(req: Request) {
 
     const text = decodeGedcomBuffer(bytes)
     if (!/^\s*0\s+HEAD/m.test(text.slice(0, 5000))) {
-      return Response.json({ error: 'This doesn’t look like a GEDCOM file. In MyHeritage choose “Export to GEDCOM” and upload the .ged file you receive.' }, { status: 400 })
+      return Response.json(
+        {
+          error:
+            'This doesn’t look like a GEDCOM file. In MyHeritage choose “Export to GEDCOM” and upload the .ged file you receive.',
+        },
+        { status: 400 },
+      )
     }
 
     const { data, warnings, source } = importGedcomText(text)
@@ -39,7 +45,15 @@ export async function POST(req: Request) {
 
     const summary = { plan, warnings: warnings.slice(0, 200), warningCount: warnings.length }
     const job = await db.importJob.create({
-      data: { userId: user.id, fileName, fileSize: bytes.length, status: 'preview', source: source ?? null, content: text, summary },
+      data: {
+        userId: user.id,
+        fileName,
+        fileSize: bytes.length,
+        status: 'preview',
+        source: source ?? null,
+        content: text,
+        summary,
+      },
       select: { id: true },
     })
     // Old previews nobody confirmed just take up space.

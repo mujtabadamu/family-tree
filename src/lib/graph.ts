@@ -18,10 +18,14 @@ export class FamilyGraph {
     }
   }
 
-  get(id: string) { return this.people.get(id) }
+  get(id: string) {
+    return this.people.get(id)
+  }
 
   /** Families where the person is a partner, oldest marriage first. */
-  familiesOf(id: string): GFamily[] { return this.partnerIn.get(id) || [] }
+  familiesOf(id: string): GFamily[] {
+    return this.partnerIn.get(id) || []
+  }
 
   /** Families where the person is a child (birth family first). */
   parentFamiliesOf(id: string): GFamily[] {
@@ -31,16 +35,22 @@ export class FamilyGraph {
   }
 
   /** Primary parent family (birth over adoptive/step). */
-  parentFamily(id: string): GFamily | undefined { return this.parentFamiliesOf(id)[0] }
+  parentFamily(id: string): GFamily | undefined {
+    return this.parentFamiliesOf(id)[0]
+  }
 
-  partnerIn_(f: GFamily, id: string): string | undefined { return f.p1 === id ? f.p2 : f.p1 }
+  partnerIn_(f: GFamily, id: string): string | undefined {
+    return f.p1 === id ? f.p2 : f.p1
+  }
 
   parents(id: string): { father?: string; mother?: string } {
     const f = this.parentFamily(id)
     if (!f) return {}
-    let father = f.p1, mother = f.p2
+    let father = f.p1,
+      mother = f.p2
     // Fix up husband/wife order when sex says otherwise.
-    if (father && this.get(father)?.sex === 'F' && (!mother || this.get(mother)?.sex !== 'F')) [father, mother] = [mother, father]
+    if (father && this.get(father)?.sex === 'F' && (!mother || this.get(mother)?.sex !== 'F'))
+      [father, mother] = [mother, father]
     if (mother && this.get(mother)?.sex === 'M' && !father) [father, mother] = [mother, undefined]
     return { father, mother }
   }
@@ -65,13 +75,22 @@ export class FamilyGraph {
     const primary = this.parentFamily(id)
     const out: { id: string; half: boolean }[] = []
     const seen = new Set([id])
-    if (primary) for (const c of primary.children) if (!seen.has(c.id)) { seen.add(c.id); out.push({ id: c.id, half: false }) }
+    if (primary)
+      for (const c of primary.children)
+        if (!seen.has(c.id)) {
+          seen.add(c.id)
+          out.push({ id: c.id, half: false })
+        }
     // Half siblings: other families of either parent.
     for (const parent of [primary?.p1, primary?.p2]) {
       if (!parent) continue
       for (const f of this.familiesOf(parent)) {
         if (f === primary) continue
-        for (const c of f.children) if (!seen.has(c.id)) { seen.add(c.id); out.push({ id: c.id, half: true }) }
+        for (const c of f.children)
+          if (!seen.has(c.id)) {
+            seen.add(c.id)
+            out.push({ id: c.id, half: true })
+          }
       }
     }
     return out
@@ -151,7 +170,13 @@ function rank(f: GFamily, childId: string): number {
 }
 
 export function normalize(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+  return s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/['’`]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
 }
 
 export function displayName(p?: GPerson, opts: { prefix?: boolean } = {}): string {
@@ -176,33 +201,55 @@ function gendered(sex: string, m: string, f: string, n: string) {
   return sex === 'M' ? m : sex === 'F' ? f : n
 }
 
-function greats(n: number) { return n <= 0 ? '' : n === 1 ? 'great-' : `${n}× great-` }
+function greats(n: number) {
+  return n <= 0 ? '' : n === 1 ? 'great-' : `${n}× great-`
+}
 
 function describePath(steps: Step[], sex: string): string {
   // Peel spouse steps at the ends into "-in-law" / "spouse of".
   let inLaw = false
   let core = steps
-  if (core[0] === 'spouse' && core.length > 1) { core = core.slice(1); inLaw = true }
-  if (core[core.length - 1] === 'spouse' && core.length > 1) { core = core.slice(0, -1); inLaw = true }
+  if (core[0] === 'spouse' && core.length > 1) {
+    core = core.slice(1)
+    inLaw = true
+  }
+  if (core[core.length - 1] === 'spouse' && core.length > 1) {
+    core = core.slice(0, -1)
+    inLaw = true
+  }
   if (core.includes('spouse')) {
     if (steps.length === 1) return gendered(sex, 'husband', 'wife', 'spouse')
     return 'related by marriage'
   }
   // Collapse into up-count then down-count (any up after down means a weird path).
-  let ups = 0, downs = 0, i = 0
-  while (core[i] === 'up') { ups++; i++ }
-  while (core[i] === 'down') { downs++; i++ }
+  let ups = 0,
+    downs = 0,
+    i = 0
+  while (core[i] === 'up') {
+    ups++
+    i++
+  }
+  while (core[i] === 'down') {
+    downs++
+    i++
+  }
   if (i !== core.length) return 'distant relative'
 
   let name: string
   if (downs === 0) {
-    name = ups === 1 ? gendered(sex, 'father', 'mother', 'parent')
-      : ups === 2 ? gendered(sex, 'grandfather', 'grandmother', 'grandparent')
-      : greats(ups - 2) + gendered(sex, 'grandfather', 'grandmother', 'grandparent')
+    name =
+      ups === 1
+        ? gendered(sex, 'father', 'mother', 'parent')
+        : ups === 2
+          ? gendered(sex, 'grandfather', 'grandmother', 'grandparent')
+          : greats(ups - 2) + gendered(sex, 'grandfather', 'grandmother', 'grandparent')
   } else if (ups === 0) {
-    name = downs === 1 ? gendered(sex, 'son', 'daughter', 'child')
-      : downs === 2 ? gendered(sex, 'grandson', 'granddaughter', 'grandchild')
-      : greats(downs - 2) + gendered(sex, 'grandson', 'granddaughter', 'grandchild')
+    name =
+      downs === 1
+        ? gendered(sex, 'son', 'daughter', 'child')
+        : downs === 2
+          ? gendered(sex, 'grandson', 'granddaughter', 'grandchild')
+          : greats(downs - 2) + gendered(sex, 'grandson', 'granddaughter', 'grandchild')
   } else if (ups === 1 && downs === 1) {
     name = gendered(sex, 'brother', 'sister', 'sibling')
   } else if (downs === 1) {

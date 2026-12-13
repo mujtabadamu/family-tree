@@ -64,37 +64,71 @@ export interface PersonDetail {
 }
 
 const refSelect = {
-  id: true, givenName: true, surname: true, sex: true, photoUrl: true,
-  isLiving: true, isPrivate: true, birthDate: true, deathDate: true,
+  id: true,
+  givenName: true,
+  surname: true,
+  sex: true,
+  photoUrl: true,
+  isLiving: true,
+  isPrivate: true,
+  birthDate: true,
+  deathDate: true,
 } as const
 
-type RefRow = { id: string; givenName: string; surname: string; sex: 'M' | 'F' | 'U'; photoUrl: string | null; isLiving: boolean; isPrivate: boolean; birthDate: string | null; deathDate: string | null }
+type RefRow = {
+  id: string
+  givenName: string
+  surname: string
+  sex: 'M' | 'F' | 'U'
+  photoUrl: string | null
+  isLiving: boolean
+  isPrivate: boolean
+  birthDate: string | null
+  deathDate: string | null
+}
 
 function toRef(p: RefRow, viewer: CurrentUser | null, pedigree?: string | null): PersonRef {
   const vis = visibilityFor(p, viewer)
   if (vis === 'hidden') return { id: p.id, given: PRIVATE_NAME, surname: '', sex: 'U', years: '', pedigree }
-  const years = vis === 'full'
-    ? p.isLiving ? (formatYear(p.birthDate) ? `b. ${formatYear(p.birthDate)}` : '') : `${formatYear(p.birthDate) || '?'} – ${formatYear(p.deathDate) || '?'}`
-    : ''
-  return { id: p.id, given: p.givenName, surname: p.surname, sex: p.sex, photo: vis === 'full' && p.photoUrl && isWeb(p.photoUrl) ? p.photoUrl : null, years, pedigree }
+  const years =
+    vis === 'full'
+      ? p.isLiving
+        ? formatYear(p.birthDate)
+          ? `b. ${formatYear(p.birthDate)}`
+          : ''
+        : `${formatYear(p.birthDate) || '?'} – ${formatYear(p.deathDate) || '?'}`
+      : ''
+  return {
+    id: p.id,
+    given: p.givenName,
+    surname: p.surname,
+    sex: p.sex,
+    photo: vis === 'full' && p.photoUrl && isWeb(p.photoUrl) ? p.photoUrl : null,
+    years,
+    pedigree,
+  }
 }
 
 const isWeb = (url: string) => /^https?:\/\//i.test(url)
-const isImage = (url: string, format?: string | null) => isWeb(url) && (
-  /^(jpe?g|png|gif|webp|bmp)$/i.test(format || '') || /\.(jpe?g|png|gif|webp|bmp)(\?|$)/i.test(url))
+const isImage = (url: string, format?: string | null) =>
+  isWeb(url) && (/^(jpe?g|png|gif|webp|bmp)$/i.test(format || '') || /\.(jpe?g|png|gif|webp|bmp)(\?|$)/i.test(url))
 
 export async function getPersonDetail(id: string, viewer: CurrentUser | null): Promise<PersonDetail | null> {
   const p = await db.person.findUnique({
     where: { id },
     include: {
-      events: { orderBy: [{ dateSort: 'asc' }, { sortOrder: 'asc' }], include: { citations: { include: { source: true } } } },
+      events: {
+        orderBy: [{ dateSort: 'asc' }, { sortOrder: 'asc' }],
+        include: { citations: { include: { source: true } } },
+      },
       media: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
       citations: { include: { source: true } },
       childOf: {
         include: {
           family: {
             include: {
-              partner1: { select: refSelect }, partner2: { select: refSelect },
+              partner1: { select: refSelect },
+              partner2: { select: refSelect },
               children: { orderBy: { sortOrder: 'asc' }, include: { child: { select: refSelect } } },
             },
           },
@@ -109,35 +143,64 @@ export async function getPersonDetail(id: string, viewer: CurrentUser | null): P
   if (vis === 'hidden') return null
   const full = vis === 'full'
 
-  const cite = (cs: { page: string | null; text: string | null; source: { title: string; url: string | null } | null }[]) =>
-    cs.map(c => ({ title: c.source?.title ?? 'Source', page: c.page, text: c.text, url: c.source?.url ?? null }))
+  const cite = (
+    cs: { page: string | null; text: string | null; source: { title: string; url: string | null } | null }[],
+  ) => cs.map(c => ({ title: c.source?.title ?? 'Source', page: c.page, text: c.text, url: c.source?.url ?? null }))
 
   const timeline: TimelineItem[] = []
   if (full) {
     const birthRow = p.events.find(e => e.tag === 'BIRT')
     const deathRow = p.events.find(e => e.tag === 'DEAT')
-    if (p.birthDate || p.birthPlace) timeline.push({
-      key: 'birth', tag: 'BIRT', label: 'Born', date: formatDate(p.birthDate), sort: p.birthSort ?? -Infinity, place: p.birthPlace,
-      notes: birthRow?.notes, sources: cite(birthRow?.citations ?? []),
-    })
+    if (p.birthDate || p.birthPlace)
+      timeline.push({
+        key: 'birth',
+        tag: 'BIRT',
+        label: 'Born',
+        date: formatDate(p.birthDate),
+        sort: p.birthSort ?? -Infinity,
+        place: p.birthPlace,
+        notes: birthRow?.notes,
+        sources: cite(birthRow?.citations ?? []),
+      })
     for (const e of p.events) {
       if (e.tag === 'BIRT' || e.tag === 'DEAT') continue
       timeline.push({
-        key: e.id, tag: e.tag, label: eventLabel(e.tag, e.label), date: formatDate(e.date), sort: e.dateSort,
-        place: e.place, value: e.value, notes: e.notes, sources: cite(e.citations),
+        key: e.id,
+        tag: e.tag,
+        label: eventLabel(e.tag, e.label),
+        date: formatDate(e.date),
+        sort: e.dateSort,
+        place: e.place,
+        value: e.value,
+        notes: e.notes,
+        sources: cite(e.citations),
       })
     }
     for (const f of [...p.asPartner1, ...p.asPartner2]) {
       const partner = f.partner1Id === p.id ? f.partner2 : f.partner1
-      if (f.marriageDate || f.marriagePlace) timeline.push({
-        key: `m-${f.id}`, tag: 'MARR', label: 'Married', date: formatDate(f.marriageDate), sort: f.marriageSort,
-        place: f.marriagePlace, sources: [], related: partner ? toRef(partner, viewer) : undefined,
-      })
+      if (f.marriageDate || f.marriagePlace)
+        timeline.push({
+          key: `m-${f.id}`,
+          tag: 'MARR',
+          label: 'Married',
+          date: formatDate(f.marriageDate),
+          sort: f.marriageSort,
+          place: f.marriagePlace,
+          sources: [],
+          related: partner ? toRef(partner, viewer) : undefined,
+        })
     }
-    if (!p.isLiving && (p.deathDate || p.deathPlace || deathRow)) timeline.push({
-      key: 'death', tag: 'DEAT', label: 'Died', date: formatDate(p.deathDate), sort: p.deathSort ?? Infinity, place: p.deathPlace,
-      notes: deathRow?.notes, sources: cite(deathRow?.citations ?? []),
-    })
+    if (!p.isLiving && (p.deathDate || p.deathPlace || deathRow))
+      timeline.push({
+        key: 'death',
+        tag: 'DEAT',
+        label: 'Died',
+        date: formatDate(p.deathDate),
+        sort: p.deathSort ?? Infinity,
+        place: p.deathPlace,
+        notes: deathRow?.notes,
+        sources: cite(deathRow?.citations ?? []),
+      })
     // Undated events keep their place between dated ones by falling back to insertion order.
     const birthSort = p.birthSort ?? -Infinity
     timeline.sort((a, b) => {
@@ -154,8 +217,15 @@ export async function getPersonDetail(id: string, viewer: CurrentUser | null): P
   return {
     id: p.id,
     visibility: full ? 'full' : 'name-only',
-    givenName: p.givenName, surname: p.surname, nickname: p.nickname, prefix: p.prefix, suffix: p.suffix,
-    marriedName: p.marriedName, sex: p.sex, isLiving: p.isLiving, isPrivate: p.isPrivate,
+    givenName: p.givenName,
+    surname: p.surname,
+    nickname: p.nickname,
+    prefix: p.prefix,
+    suffix: p.suffix,
+    marriedName: p.marriedName,
+    sex: p.sex,
+    isLiving: p.isLiving,
+    isPrivate: p.isPrivate,
     birthDate: full ? formatDate(p.birthDate) || null : null,
     birthPlace: full ? p.birthPlace : null,
     deathDate: full ? formatDate(p.deathDate) || null : null,
@@ -164,7 +234,11 @@ export async function getPersonDetail(id: string, viewer: CurrentUser | null): P
     notes: full ? p.notes : null,
     updatedAt: p.updatedAt.toISOString(),
     timeline,
-    media: full ? p.media.filter(m => isWeb(m.url)).map(m => ({ id: m.id, url: m.url, title: m.title, isImage: isImage(m.url, m.format) })) : [],
+    media: full
+      ? p.media
+          .filter(m => isWeb(m.url))
+          .map(m => ({ id: m.id, url: m.url, title: m.title, isImage: isImage(m.url, m.format) }))
+      : [],
     parentFamilies: p.childOf.map(fc => ({
       id: fc.familyId,
       pedigree: fc.pedigree,

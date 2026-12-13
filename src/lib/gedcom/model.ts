@@ -10,11 +10,11 @@ export interface TreeCitation {
 }
 
 export interface TreeEvent {
-  tag: string          // GEDCOM tag: BIRT, DEAT, OCCU, RESI, EVEN, _MILT, ...
-  label?: string       // TYPE for EVEN/FACT, or a friendly label for custom tags
-  date?: string        // raw GEDCOM date phrase
+  tag: string // GEDCOM tag: BIRT, DEAT, OCCU, RESI, EVEN, _MILT, ...
+  label?: string // TYPE for EVEN/FACT, or a friendly label for custom tags
+  date?: string // raw GEDCOM date phrase
   place?: string
-  value?: string       // e.g. occupation text
+  value?: string // e.g. occupation text
   notes?: string
   latitude?: number
   longitude?: number
@@ -42,7 +42,7 @@ export interface TreePerson {
   isPrivate: boolean
   birth?: TreeEvent
   death?: TreeEvent
-  events: TreeEvent[]   // everything except BIRT / DEAT
+  events: TreeEvent[] // everything except BIRT / DEAT
   notes?: string
   media: TreeMedia[]
   citations: TreeCitation[] // person-level sources
@@ -58,7 +58,7 @@ export interface TreeFamily {
   uid?: string
   partner1Id?: string // HUSB
   partner2Id?: string // WIFE
-  status?: string     // married | divorced | partners
+  status?: string // married | divorced | partners
   marriage?: TreeEvent
   divorce?: TreeEvent
   events: TreeEvent[]
@@ -84,20 +84,70 @@ export interface TreeData {
 
 /** Labels for every event tag we know how to show. Unknown tags still import. */
 export const EVENT_LABELS: Record<string, string> = {
-  BIRT: 'Birth', CHR: 'Christening', BAPM: 'Baptism', DEAT: 'Death', BURI: 'Burial', CREM: 'Cremation',
-  ADOP: 'Adoption', BARM: 'Bar Mitzvah', BASM: 'Bat Mitzvah', BLES: 'Blessing', CONF: 'Confirmation',
-  FCOM: 'First Communion', ORDN: 'Ordination', NATU: 'Naturalization', EMIG: 'Emigration', IMMI: 'Immigration',
-  CENS: 'Census', PROB: 'Probate', WILL: 'Will', GRAD: 'Graduation', RETI: 'Retirement', EVEN: 'Event',
-  RESI: 'Residence', OCCU: 'Occupation', EDUC: 'Education', RELI: 'Religion', TITL: 'Title', NATI: 'Nationality',
-  CAST: 'Caste', DSCR: 'Description', PROP: 'Property', FACT: 'Fact', NCHI: 'Number of children',
-  NMR: 'Number of marriages', SSN: 'Social security number', IDNO: 'ID number',
-  MARR: 'Marriage', DIV: 'Divorce', ENGA: 'Engagement', MARB: 'Marriage banns', MARC: 'Marriage contract',
-  MARL: 'Marriage license', MARS: 'Marriage settlement', ANUL: 'Annulment', DIVF: 'Divorce filed',
-  _MILT: 'Military service', _MILI: 'Military service', MILI: 'Military service', _DEG: 'Degree',
-  _ELEC: 'Elected', _EMPLOY: 'Employment', _MDCL: 'Medical', _HEIG: 'Height', _WEIG: 'Weight',
+  BIRT: 'Birth',
+  CHR: 'Christening',
+  BAPM: 'Baptism',
+  DEAT: 'Death',
+  BURI: 'Burial',
+  CREM: 'Cremation',
+  ADOP: 'Adoption',
+  BARM: 'Bar Mitzvah',
+  BASM: 'Bat Mitzvah',
+  BLES: 'Blessing',
+  CONF: 'Confirmation',
+  FCOM: 'First Communion',
+  ORDN: 'Ordination',
+  NATU: 'Naturalization',
+  EMIG: 'Emigration',
+  IMMI: 'Immigration',
+  CENS: 'Census',
+  PROB: 'Probate',
+  WILL: 'Will',
+  GRAD: 'Graduation',
+  RETI: 'Retirement',
+  EVEN: 'Event',
+  RESI: 'Residence',
+  OCCU: 'Occupation',
+  EDUC: 'Education',
+  RELI: 'Religion',
+  TITL: 'Title',
+  NATI: 'Nationality',
+  CAST: 'Caste',
+  DSCR: 'Description',
+  PROP: 'Property',
+  FACT: 'Fact',
+  NCHI: 'Number of children',
+  NMR: 'Number of marriages',
+  SSN: 'Social security number',
+  IDNO: 'ID number',
+  MARR: 'Marriage',
+  DIV: 'Divorce',
+  ENGA: 'Engagement',
+  MARB: 'Marriage banns',
+  MARC: 'Marriage contract',
+  MARL: 'Marriage license',
+  MARS: 'Marriage settlement',
+  ANUL: 'Annulment',
+  DIVF: 'Divorce filed',
+  _MILT: 'Military service',
+  _MILI: 'Military service',
+  MILI: 'Military service',
+  _DEG: 'Degree',
+  _ELEC: 'Elected',
+  _EMPLOY: 'Employment',
+  _MDCL: 'Medical',
+  _HEIG: 'Height',
+  _WEIG: 'Weight',
 }
 
 export function eventLabel(tag: string, label?: string | null): string {
   if (label && (tag === 'EVEN' || tag === 'FACT' || !EVENT_LABELS[tag])) return label
-  return EVENT_LABELS[tag] || label || tag.replace(/^_/, '').toLowerCase().replace(/^\w/, c => c.toUpperCase())
+  return (
+    EVENT_LABELS[tag] ||
+    label ||
+    tag
+      .replace(/^_/, '')
+      .toLowerCase()
+      .replace(/^\w/, c => c.toUpperCase())
+  )
 }

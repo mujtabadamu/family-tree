@@ -71,7 +71,9 @@ describe('MyHeritage import', () => {
     expect(raji.death?.citations[0]).toEqual({ sourceId: '@S1@', page: 'Vol. 2, p. 14', text: undefined })
     expect(raji.events.find(e => e.tag === 'OCCU')?.value).toBe('Islamic scholar')
     expect(raji.events.find(e => e.tag === 'EVEN')?.label).toBe('Pilgrimage')
-    expect(raji.notes).toBe('A long biography line that MyHeritage wraps at a fixed width so the importer must join the pieces back together without adding spaces.\nSecond paragraph.')
+    expect(raji.notes).toBe(
+      'A long biography line that MyHeritage wraps at a fixed width so the importer must join the pieces back together without adding spaces.\nSecond paragraph.',
+    )
     expect(raji.media[0]).toMatchObject({ url: 'https://sites-cf.mhcache.com/t/1/1/raji.jpg', isPrimary: true })
     expect(raji.uid).toBe('5F1C4A2B3D4E5F60718293A4B5C6D7E8')
   })
@@ -79,7 +81,7 @@ describe('MyHeritage import', () => {
   it('works out who is living', () => {
     expect(byName('Modibbo').isLiving).toBe(false)
     expect(byName('Fadimatu').isLiving).toBe(false) // burial implies death
-    expect(byName("Sa'ad").isLiving).toBe(false)    // "DEAT Y"
+    expect(byName("Sa'ad").isLiving).toBe(false) // "DEAT Y"
     expect(byName('Zainab').isLiving).toBe(true)
     expect(byName('Aisha').isPrivate).toBe(true)
   })
@@ -106,11 +108,21 @@ describe('export round-trip', () => {
 
     expect(second.persons).toHaveLength(first.persons.length)
     expect(second.families).toHaveLength(first.families.length)
-    const strip = (d: typeof first) => d.persons.map(p => ({
-      name: `${p.prefix ?? ''} ${p.givenName} ${p.surname}`, sex: p.sex, uid: p.uid, living: p.isLiving,
-      birth: p.birth?.date, death: p.death?.date, notes: p.notes, events: p.events.length,
-      media: p.media.length, married: p.marriedName, nick: p.nickname, priv: p.isPrivate,
-    }))
+    const strip = (d: typeof first) =>
+      d.persons.map(p => ({
+        name: `${p.prefix ?? ''} ${p.givenName} ${p.surname}`,
+        sex: p.sex,
+        uid: p.uid,
+        living: p.isLiving,
+        birth: p.birth?.date,
+        death: p.death?.date,
+        notes: p.notes,
+        events: p.events.length,
+        media: p.media.length,
+        married: p.marriedName,
+        nick: p.nickname,
+        priv: p.isPrivate,
+      }))
     expect(strip(second)).toEqual(strip(first))
     const adopted = second.families.flatMap(f => f.children).find(c => c.pedigree === 'adopted')
     expect(adopted).toBeTruthy()
@@ -119,8 +131,22 @@ describe('export round-trip', () => {
   it('wraps long lines with CONC', () => {
     const long = 'x'.repeat(600)
     const text = exportGedcom({
-      persons: [{ id: 'a', givenName: 'A', surname: 'B', sex: 'U', isLiving: true, isPrivate: false, events: [], media: [], citations: [], notes: long }],
-      families: [], sources: [],
+      persons: [
+        {
+          id: 'a',
+          givenName: 'A',
+          surname: 'B',
+          sex: 'U',
+          isLiving: true,
+          isPrivate: false,
+          events: [],
+          media: [],
+          citations: [],
+          notes: long,
+        },
+      ],
+      families: [],
+      sources: [],
     })
     expect(text.split('\r\n').every(l => l.length < 255)).toBe(true)
     expect(importGedcomText(text).data.persons[0].notes).toBe(long)
@@ -133,12 +159,19 @@ describe('real-world quirks', () => {
     // "Müller" and "Łódź" in ANSEL: diacritic byte comes before the letter.
     expect(decodeAnsel(Uint8Array.from([0x4d, 0xe8, 0x75, 0x6c, 0x6c, 0x65, 0x72]))).toBe('Müller')
     expect(decodeAnsel(Uint8Array.from([0xa1, 0xe2, 0x6f, 0x64, 0xe2, 0x7a]))).toBe('Łódź')
-    const file = Uint8Array.from([...Buffer.from('0 HEAD\n1 CHAR ANSEL\n0 @I1@ INDI\n1 NAME J'), 0xe8, 0x6f, ...Buffer.from('rg /M/\n0 TRLR\n')])
+    const file = Uint8Array.from([
+      ...Buffer.from('0 HEAD\n1 CHAR ANSEL\n0 @I1@ INDI\n1 NAME J'),
+      0xe8,
+      0x6f,
+      ...Buffer.from('rg /M/\n0 TRLR\n'),
+    ])
     expect(importGedcomText(decodeGedcomBuffer(file)).data.persons[0].givenName).toBe('Jörg')
   })
 
   it('treats placeholder names as unknown', () => {
-    const { data } = importGedcomText('0 HEAD\n0 @I1@ INDI\n1 NAME Rachel /_____/\n0 @I2@ INDI\n1 NAME ? /Unknown/\n0 TRLR\n')
+    const { data } = importGedcomText(
+      '0 HEAD\n0 @I1@ INDI\n1 NAME Rachel /_____/\n0 @I2@ INDI\n1 NAME ? /Unknown/\n0 TRLR\n',
+    )
     expect(data.persons[0]).toMatchObject({ givenName: 'Rachel', surname: '' })
     expect(data.persons[1]).toMatchObject({ givenName: '', surname: '' })
   })
@@ -146,13 +179,30 @@ describe('real-world quirks', () => {
   it('infers that undated ancestors are not living', () => {
     const ged = [
       '0 HEAD',
-      '0 @I1@ INDI', '1 NAME Old /Grandpa/', '1 FAMS @F1@',
-      '0 @I2@ INDI', '1 NAME Son /Grandpa/', '1 FAMC @F1@', '1 FAMS @F2@',
-      '0 @I3@ INDI', '1 NAME Grandson /Grandpa/', '1 BIRT', '2 DATE 1850', '1 FAMC @F2@',
-      '0 @I4@ INDI', '1 NAME Recent /Person/', '1 BIRT', '2 DATE 1990',
-      '0 @I5@ INDI', '1 NAME No /Info/',
-      '0 @F1@ FAM', '1 HUSB @I1@', '1 CHIL @I2@',
-      '0 @F2@ FAM', '1 HUSB @I2@', '1 CHIL @I3@',
+      '0 @I1@ INDI',
+      '1 NAME Old /Grandpa/',
+      '1 FAMS @F1@',
+      '0 @I2@ INDI',
+      '1 NAME Son /Grandpa/',
+      '1 FAMC @F1@',
+      '1 FAMS @F2@',
+      '0 @I3@ INDI',
+      '1 NAME Grandson /Grandpa/',
+      '1 BIRT',
+      '2 DATE 1850',
+      '1 FAMC @F2@',
+      '0 @I4@ INDI',
+      '1 NAME Recent /Person/',
+      '1 BIRT',
+      '2 DATE 1990',
+      '0 @I5@ INDI',
+      '1 NAME No /Info/',
+      '0 @F1@ FAM',
+      '1 HUSB @I1@',
+      '1 CHIL @I2@',
+      '0 @F2@ FAM',
+      '1 HUSB @I2@',
+      '1 CHIL @I3@',
       '0 TRLR',
     ].join('\n')
     const living = Object.fromEntries(importGedcomText(ged).data.persons.map(p => [p.givenName, p.isLiving]))

@@ -13,7 +13,8 @@ export async function POST(_req: Request, ctx: RouteContext<'/api/import/[id]'>)
   try {
     await requireRole('ADMIN')
     const job = await db.importJob.findUnique({ where: { id } })
-    if (!job || job.status !== 'preview') return Response.json({ error: 'This import has expired. Please upload the file again.' }, { status: 404 })
+    if (!job || job.status !== 'preview')
+      return Response.json({ error: 'This import has expired. Please upload the file again.' }, { status: 404 })
 
     const started = Date.now()
     const { data } = importGedcomText(job.content)

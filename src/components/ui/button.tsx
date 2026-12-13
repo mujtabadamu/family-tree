@@ -47,7 +47,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 })
 
 export function ButtonLink({
-  href, variant = 'primary', size = 'md', className, children, ...props
+  href,
+  variant = 'primary',
+  size = 'md',
+  className,
+  children,
+  ...props
 }: { href: string; variant?: Variant; size?: Size } & Omit<React.ComponentProps<typeof Link>, 'href'>) {
   return (
     <Link href={href} className={buttonClass(variant, size, className)} {...props}>

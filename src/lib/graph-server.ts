@@ -19,13 +19,27 @@ export async function loadGraph(viewer: CurrentUser | null): Promise<GraphPayloa
   const [people, families, version] = await Promise.all([
     db.person.findMany({
       select: {
-        id: true, givenName: true, surname: true, nickname: true, prefix: true, sex: true,
-        isLiving: true, isPrivate: true, birthDate: true, deathDate: true, birthPlace: true, photoUrl: true,
+        id: true,
+        givenName: true,
+        surname: true,
+        nickname: true,
+        prefix: true,
+        sex: true,
+        isLiving: true,
+        isPrivate: true,
+        birthDate: true,
+        deathDate: true,
+        birthPlace: true,
+        photoUrl: true,
       },
     }),
     db.family.findMany({
       select: {
-        id: true, partner1Id: true, partner2Id: true, status: true, marriageDate: true,
+        id: true,
+        partner1Id: true,
+        partner2Id: true,
+        status: true,
+        marriageDate: true,
         children: { select: { childId: true, pedigree: true }, orderBy: { sortOrder: 'asc' } },
       },
     }),
@@ -36,8 +50,13 @@ export async function loadGraph(viewer: CurrentUser | null): Promise<GraphPayloa
     const vis = visibilityFor(p, viewer)
     if (vis === 'hidden') return { id: p.id, given: PRIVATE_NAME, surname: '', sex: 'U', living: true, hidden: true }
     const base: GPerson = {
-      id: p.id, given: p.givenName, surname: p.surname, sex: p.sex, living: p.isLiving,
-      nick: p.nickname || undefined, prefix: p.prefix || undefined,
+      id: p.id,
+      given: p.givenName,
+      surname: p.surname,
+      sex: p.sex,
+      living: p.isLiving,
+      nick: p.nickname || undefined,
+      prefix: p.prefix || undefined,
     }
     if (vis === 'name-only') return base
     return {
@@ -51,9 +70,8 @@ export async function loadGraph(viewer: CurrentUser | null): Promise<GraphPayloa
 
   // Default starting point: the signed-in user's own profile, else the person
   // with the most descendants among the oldest generation.
-  const rootId = viewer?.personId && people.some(p => p.id === viewer.personId)
-    ? viewer.personId
-    : pickRoot(people, families)
+  const rootId =
+    viewer?.personId && people.some(p => p.id === viewer.personId) ? viewer.personId : pickRoot(people, families)
 
   return {
     people: gpeople,
@@ -106,7 +124,10 @@ function pickRoot(
   for (const p of people) {
     if (hasParents.has(p.id) || !childrenOf.has(p.id)) continue
     const n = count(p.id)
-    if (n > bestCount) { bestCount = n; best = p.id }
+    if (n > bestCount) {
+      bestCount = n
+      best = p.id
+    }
   }
   return best ?? people[0].id
 }

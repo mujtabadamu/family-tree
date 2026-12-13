@@ -1,0 +1,10 @@
+# 1. Secrets: block the commit if a password, key or connection string is staged.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "Commit blocked: gitleaks is required for secret scanning."
+  echo "Install it with: brew install gitleaks  (other OSes: https://github.com/gitleaks/gitleaks#installing)"
+  exit 1
+fi
+gitleaks git --pre-commit --redact --staged --verbose
+
+# 2. Lint and format only the staged files.
+npm run pre-commit

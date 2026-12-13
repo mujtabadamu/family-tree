@@ -12,7 +12,10 @@ export async function GET(req: Request) {
     const data = await loadTreeData()
     const text = exportGedcom(data, { appName: SITE_NAME, treeName: SITE_NAME, privatizeLiving: privatize })
     const date = new Date().toISOString().slice(0, 10)
-    const slug = SITE_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'family-tree'
+    const slug =
+      SITE_NAME.toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'family-tree'
     return new Response('﻿' + text, {
       headers: {
         'Content-Type': 'text/vnd.familysearch.gedcom; charset=utf-8',

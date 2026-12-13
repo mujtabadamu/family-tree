@@ -15,8 +15,16 @@ import type { Relation } from '@/lib/validation'
 import { cn } from '@/lib/utils'
 
 export function EditPersonDialog({
-  personId, defaults, open, onOpenChange,
-}: { personId: string; defaults: PersonDefaults; open: boolean; onOpenChange: (o: boolean) => void }) {
+  personId,
+  defaults,
+  open,
+  onOpenChange,
+}: {
+  personId: string
+  defaults: PersonDefaults
+  open: boolean
+  onOpenChange: (o: boolean) => void
+}) {
   const [pending, start] = useTransition()
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string>()
@@ -26,13 +34,19 @@ export function EditPersonDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title="Edit person" wide>
       <form
-        action={fd => start(async () => {
-          const res = await updatePerson(personId, fd)
-          if (!res.ok) { setErrors(res.fieldErrors ?? {}); setFormError(res.error); return }
-          await refreshGraph()
-          router.refresh()
-          onOpenChange(false)
-        })}
+        action={fd =>
+          start(async () => {
+            const res = await updatePerson(personId, fd)
+            if (!res.ok) {
+              setErrors(res.fieldErrors ?? {})
+              setFormError(res.error)
+              return
+            }
+            await refreshGraph()
+            router.refresh()
+            onOpenChange(false)
+          })
+        }
         className="space-y-6"
       >
         <PersonFields defaults={defaults} errors={errors} />
@@ -41,23 +55,48 @@ export function EditPersonDialog({
           {confirmDelete ? (
             <span className="flex items-center gap-2 text-sm">
               Delete for everyone?
-              <Button type="button" variant="danger" size="sm" loading={pending} onClick={() => start(async () => {
-                const res = await deletePerson(personId)
-                if (!res.ok) { setFormError(res.error); return }
-                await refreshGraph()
-                onOpenChange(false)
-                router.push('/tree')
-              })}>Delete</Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>Cancel</Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                loading={pending}
+                onClick={() =>
+                  start(async () => {
+                    const res = await deletePerson(personId)
+                    if (!res.ok) {
+                      setFormError(res.error)
+                      return
+                    }
+                    await refreshGraph()
+                    onOpenChange(false)
+                    router.push('/tree')
+                  })
+                }
+              >
+                Delete
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
+                Cancel
+              </Button>
             </span>
           ) : (
-            <Button type="button" variant="ghost" size="sm" className="text-danger hover:bg-danger-soft hover:text-danger" onClick={() => setConfirmDelete(true)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-danger hover:bg-danger-soft hover:text-danger"
+              onClick={() => setConfirmDelete(true)}
+            >
               Delete person
             </Button>
           )}
           <div className="flex gap-2">
-            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" loading={pending}>Save changes</Button>
+            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={pending}>
+              Save changes
+            </Button>
           </div>
         </div>
       </form>
@@ -66,11 +105,19 @@ export function EditPersonDialog({
 }
 
 const RELATION_LABEL: Record<Relation, string> = {
-  father: 'Father', mother: 'Mother', spouse: 'Spouse / partner', child: 'Son or daughter', sibling: 'Brother or sister',
+  father: 'Father',
+  mother: 'Mother',
+  spouse: 'Spouse / partner',
+  child: 'Son or daughter',
+  sibling: 'Brother or sister',
 }
 
 export function AddRelativeDialog({
-  personId, relation: initialRelation, open, onOpenChange, onAdded,
+  personId,
+  relation: initialRelation,
+  open,
+  onOpenChange,
+  onAdded,
 }: {
   personId: string
   relation?: Relation
@@ -91,10 +138,13 @@ export function AddRelativeDialog({
 
   const person = graph?.get(personId)
   const families = useMemo(() => (graph ? graph.familiesOf(personId) : []), [graph, personId])
-  const matches = useMemo(() => (graph && query.trim() ? graph.search(query, 8).filter(p => p.id !== personId) : []), [graph, query, personId])
+  const matches = useMemo(
+    () => (graph && query.trim() ? graph.search(query, 8).filter(p => p.id !== personId) : []),
+    [graph, query, personId],
+  )
 
   // Sensible default surname for new children / siblings / fathers.
-  const surnameDefault = relation === 'mother' || relation === 'spouse' ? '' : person?.surname ?? ''
+  const surnameDefault = relation === 'mother' || relation === 'spouse' ? '' : (person?.surname ?? '')
 
   return (
     <Dialog
@@ -104,23 +154,41 @@ export function AddRelativeDialog({
       title={`Add a relative${person ? ` for ${displayName(person)}` : ''}`}
     >
       <form
-        action={fd => start(async () => {
-          if (mode === 'existing' && !existing) { setFormError('Choose a person from the list'); return }
-          const res = await addRelative(personId, relation, fd, { existingId: mode === 'existing' ? existing : undefined, familyId: familyId || families[0]?.id })
-          if (!res.ok) { setErrors(res.fieldErrors ?? {}); setFormError(res.error); return }
-          await refreshGraph()
-          router.refresh()
-          onOpenChange(false)
-          if (res.data) onAdded?.(res.data.id)
-        })}
+        action={fd =>
+          start(async () => {
+            if (mode === 'existing' && !existing) {
+              setFormError('Choose a person from the list')
+              return
+            }
+            const res = await addRelative(personId, relation, fd, {
+              existingId: mode === 'existing' ? existing : undefined,
+              familyId: familyId || families[0]?.id,
+            })
+            if (!res.ok) {
+              setErrors(res.fieldErrors ?? {})
+              setFormError(res.error)
+              return
+            }
+            await refreshGraph()
+            router.refresh()
+            onOpenChange(false)
+            if (res.data) onAdded?.(res.data.id)
+          })
+        }
         className="space-y-6"
       >
         <div className="flex flex-wrap gap-2">
           {(Object.keys(RELATION_LABEL) as Relation[]).map(r => (
             <button
-              key={r} type="button" onClick={() => setRelation(r)}
-              className={cn('rounded-full border px-3.5 py-1.5 text-sm transition',
-                relation === r ? 'border-brand bg-brand text-white' : 'border-line bg-card text-ink-soft hover:border-line-strong')}
+              key={r}
+              type="button"
+              onClick={() => setRelation(r)}
+              className={cn(
+                'rounded-full border px-3.5 py-1.5 text-sm transition',
+                relation === r
+                  ? 'border-brand bg-brand text-white'
+                  : 'border-line bg-card text-ink-soft hover:border-line-strong',
+              )}
             >
               {RELATION_LABEL[r]}
             </button>
@@ -132,7 +200,11 @@ export function AddRelativeDialog({
             <Select value={familyId || families[0]?.id} onChange={e => setFamilyId(e.target.value)}>
               {families.map(f => {
                 const partner = graph?.get(graph.partnerIn_(f, personId) ?? '')
-                return <option key={f.id} value={f.id}>{partner ? `With ${displayName(partner)}` : 'No other parent recorded'}</option>
+                return (
+                  <option key={f.id} value={f.id}>
+                    {partner ? `With ${displayName(partner)}` : 'No other parent recorded'}
+                  </option>
+                )
               })}
               <option value="new">Other parent unknown</option>
             </Select>
@@ -141,10 +213,24 @@ export function AddRelativeDialog({
 
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-ink/[0.04] p-1 text-sm">
           {(['new', 'existing'] as const).map(m => (
-            <button key={m} type="button" onClick={() => setMode(m)}
-              className={cn('flex items-center justify-center gap-2 rounded-lg py-2 font-medium transition',
-                mode === m ? 'bg-card text-ink shadow-card' : 'text-muted hover:text-ink')}>
-              {m === 'new' ? <><UserPlus className="size-4" /> New person</> : <><Link2 className="size-4" /> Someone already in the tree</>}
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              className={cn(
+                'flex items-center justify-center gap-2 rounded-lg py-2 font-medium transition',
+                mode === m ? 'bg-card text-ink shadow-card' : 'text-muted hover:text-ink',
+              )}
+            >
+              {m === 'new' ? (
+                <>
+                  <UserPlus className="size-4" /> New person
+                </>
+              ) : (
+                <>
+                  <Link2 className="size-4" /> Someone already in the tree
+                </>
+              )}
             </button>
           ))}
         </div>
@@ -161,13 +247,25 @@ export function AddRelativeDialog({
           <div className="space-y-3">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-              <Input autoFocus value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by name…" className="pl-9" />
+              <Input
+                autoFocus
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder="Search by name…"
+                className="pl-9"
+              />
             </div>
             <div className="max-h-72 space-y-1 overflow-y-auto scrollbar-thin">
               {matches.map(p => (
-                <button key={p.id} type="button" onClick={() => setExisting(p.id)}
-                  className={cn('flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition',
-                    existing === p.id ? 'border-brand bg-brand-soft' : 'border-transparent hover:bg-ink/[0.03]')}>
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setExisting(p.id)}
+                  className={cn(
+                    'flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition',
+                    existing === p.id ? 'border-brand bg-brand-soft' : 'border-transparent hover:bg-ink/[0.03]',
+                  )}
+                >
                   <Avatar given={p.given} surname={p.surname} sex={p.sex} photo={p.photo} size="sm" />
                   <span className="flex-1">
                     <span className="block text-sm font-medium">{displayName(p)}</span>
@@ -183,8 +281,12 @@ export function AddRelativeDialog({
 
         {formError && <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{formError}</p>}
         <div className="flex justify-end gap-2 border-t border-line pt-5">
-          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button type="submit" loading={pending}>Add {RELATION_LABEL[relation].toLowerCase()}</Button>
+          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={pending}>
+            Add {RELATION_LABEL[relation].toLowerCase()}
+          </Button>
         </div>
       </form>
     </Dialog>

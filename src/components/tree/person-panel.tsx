@@ -12,7 +12,13 @@ import type { Relation } from '@/lib/validation'
 import { cn } from '@/lib/utils'
 
 export function PersonPanel({
-  id, canEdit, myPersonId, onClose, onFocus, onAdd, startEditing,
+  id,
+  canEdit,
+  myPersonId,
+  onClose,
+  onFocus,
+  onAdd,
+  startEditing,
 }: {
   id: string
   canEdit: boolean
@@ -30,8 +36,14 @@ export function PersonPanel({
   // Refetch when the tree version changes (after edits).
   useEffect(() => {
     let cancelled = false
-    fetch(`/api/people/${id}`).then(r => (r.ok ? r.json() : null)).then(d => { if (!cancelled) setDetail(d) })
-    return () => { cancelled = true }
+    fetch(`/api/people/${id}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        if (!cancelled) setDetail(d)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [id, data?.version])
 
   if (!graph || !p) return null
@@ -51,26 +63,45 @@ export function PersonPanel({
           <h2 className="font-display text-xl leading-tight text-ink">{displayName(p)}</h2>
           {p.nick && <p className="text-sm text-muted">“{p.nick}”</p>}
           <p className="mt-1 text-sm text-ink-soft tabular">{lifespan(p) || (p.living ? 'Living' : '')}</p>
-          {rel && <p className="mt-2 inline-flex rounded-full bg-gold-soft px-2.5 py-0.5 text-xs font-medium capitalize text-gold">{rel === 'you' ? 'This is you' : `Your ${rel}`}</p>}
+          {rel && (
+            <p className="mt-2 inline-flex rounded-full bg-gold-soft px-2.5 py-0.5 text-xs font-medium capitalize text-gold">
+              {rel === 'you' ? 'This is you' : `Your ${rel}`}
+            </p>
+          )}
         </div>
-        <button onClick={onClose} aria-label="Close" className="-mr-1 rounded-lg p-1.5 text-muted hover:bg-ink/5 hover:text-ink"><X className="size-4" /></button>
+        <button
+          onClick={onClose}
+          aria-label="Close"
+          className="-mr-1 rounded-lg p-1.5 text-muted hover:bg-ink/5 hover:text-ink"
+        >
+          <X className="size-4" />
+        </button>
       </div>
 
       <div className="flex-1 space-y-6 overflow-y-auto p-5 scrollbar-thin">
         <div className="flex flex-wrap gap-2">
-          <ButtonLink href={`/people/${id}`} size="sm" variant="secondary"><ArrowUpRight className="size-4" /> Full profile</ButtonLink>
+          <ButtonLink href={`/people/${id}`} size="sm" variant="secondary">
+            <ArrowUpRight className="size-4" /> Full profile
+          </ButtonLink>
           {canEdit && detail && (
-            <Button size="sm" variant="secondary" onClick={() => setEditing(true)}><Pencil className="size-3.5" /> Edit</Button>
+            <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
+              <Pencil className="size-3.5" /> Edit
+            </Button>
           )}
           {canEdit && <AddMenu onAdd={onAdd} />}
         </div>
 
-        {detail?.visibility === 'full' && (detail.birthDate || detail.birthPlace || detail.deathDate || detail.deathPlace) && (
-          <dl className="space-y-3 text-sm">
-            {(detail.birthDate || detail.birthPlace) && <Fact label="Born" date={detail.birthDate} place={detail.birthPlace} />}
-            {(detail.deathDate || detail.deathPlace) && <Fact label="Died" date={detail.deathDate} place={detail.deathPlace} />}
-          </dl>
-        )}
+        {detail?.visibility === 'full' &&
+          (detail.birthDate || detail.birthPlace || detail.deathDate || detail.deathPlace) && (
+            <dl className="space-y-3 text-sm">
+              {(detail.birthDate || detail.birthPlace) && (
+                <Fact label="Born" date={detail.birthDate} place={detail.birthPlace} />
+              )}
+              {(detail.deathDate || detail.deathPlace) && (
+                <Fact label="Died" date={detail.deathDate} place={detail.deathPlace} />
+              )}
+            </dl>
+          )}
 
         {highlights.length > 0 && (
           <Section title="Life">
@@ -93,11 +124,31 @@ export function PersonPanel({
 
         <Section title="Family">
           <div className="space-y-4">
-            {(father || mother) && <PeopleRow label="Parents" ids={[father, mother].filter(Boolean) as string[]} onFocus={onFocus} />}
-            {spouses.length > 0 && <PeopleRow label={spouses.length > 1 ? 'Spouses' : 'Spouse'} ids={spouses} onFocus={onFocus} icon={<Heart className="size-3" />} />}
-            {children.length > 0 && <PeopleRow label={`Children (${children.length})`} ids={children} onFocus={onFocus} />}
-            {siblings.length > 0 && <PeopleRow label={`Siblings (${siblings.length})`} ids={siblings.map(s => s.id)} half={new Set(siblings.filter(s => s.half).map(s => s.id))} onFocus={onFocus} />}
-            {!father && !mother && !spouses.length && !children.length && <p className="text-sm text-muted">No relatives recorded yet.</p>}
+            {(father || mother) && (
+              <PeopleRow label="Parents" ids={[father, mother].filter(Boolean) as string[]} onFocus={onFocus} />
+            )}
+            {spouses.length > 0 && (
+              <PeopleRow
+                label={spouses.length > 1 ? 'Spouses' : 'Spouse'}
+                ids={spouses}
+                onFocus={onFocus}
+                icon={<Heart className="size-3" />}
+              />
+            )}
+            {children.length > 0 && (
+              <PeopleRow label={`Children (${children.length})`} ids={children} onFocus={onFocus} />
+            )}
+            {siblings.length > 0 && (
+              <PeopleRow
+                label={`Siblings (${siblings.length})`}
+                ids={siblings.map(s => s.id)}
+                half={new Set(siblings.filter(s => s.half).map(s => s.id))}
+                onFocus={onFocus}
+              />
+            )}
+            {!father && !mother && !spouses.length && !children.length && (
+              <p className="text-sm text-muted">No relatives recorded yet.</p>
+            )}
           </div>
         </Section>
 
@@ -115,17 +166,36 @@ export function PersonPanel({
     </aside>
   )
 
-  function PeopleRow({ label, ids, onFocus, icon, half }: { label: string; ids: string[]; onFocus: (id: string) => void; icon?: React.ReactNode; half?: Set<string> }) {
+  function PeopleRow({
+    label,
+    ids,
+    onFocus,
+    icon,
+    half,
+  }: {
+    label: string
+    ids: string[]
+    onFocus: (id: string) => void
+    icon?: React.ReactNode
+    half?: Set<string>
+  }) {
     return (
       <div>
-        <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">{icon}{label}</p>
+        <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
+          {icon}
+          {label}
+        </p>
         <div className="space-y-1">
           {ids.map(pid => {
             const r = graph!.get(pid)
             if (!r) return null
             return (
-              <button key={pid} onClick={() => !r.hidden && onFocus(pid)} disabled={r.hidden}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-ink/[0.04] disabled:cursor-default">
+              <button
+                key={pid}
+                onClick={() => !r.hidden && onFocus(pid)}
+                disabled={r.hidden}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-ink/[0.04] disabled:cursor-default"
+              >
                 <Avatar given={r.given} surname={r.surname} sex={r.sex} photo={r.photo} size="xs" />
                 <span className="min-w-0 flex-1 truncate text-sm text-ink">{displayName(r)}</span>
                 {half?.has(pid) && <span className="text-[10px] uppercase tracking-wide text-muted">half</span>}
@@ -145,7 +215,12 @@ function Fact({ label, date, place }: { label: string; date: string | null; plac
       <dt className="w-12 shrink-0 text-muted">{label}</dt>
       <dd className="text-ink">
         {date && <span className="block">{date}</span>}
-        {place && <span className="flex items-center gap-1 text-ink-soft"><MapPin className="size-3 shrink-0" />{place}</span>}
+        {place && (
+          <span className="flex items-center gap-1 text-ink-soft">
+            <MapPin className="size-3 shrink-0" />
+            {place}
+          </span>
+        )}
       </dd>
     </div>
   )
@@ -162,19 +237,34 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function AddMenu({ onAdd }: { onAdd: (r: Relation) => void }) {
   const [open, setOpen] = useState(false)
-  const items: [Relation, string][] = [['father', 'Father'], ['mother', 'Mother'], ['spouse', 'Spouse'], ['child', 'Child'], ['sibling', 'Sibling']]
+  const items: [Relation, string][] = [
+    ['father', 'Father'],
+    ['mother', 'Mother'],
+    ['spouse', 'Spouse'],
+    ['child', 'Child'],
+    ['sibling', 'Sibling'],
+  ]
   return (
     <div className="relative">
-      <Button size="sm" variant="subtle" onClick={() => setOpen(o => !o)}><UserPlus className="size-4" /> Add relative</Button>
+      <Button size="sm" variant="subtle" onClick={() => setOpen(o => !o)}>
+        <UserPlus className="size-4" /> Add relative
+      </Button>
       {open && (
         <div className="absolute left-0 top-full z-10 mt-1 w-40 rounded-xl border border-line bg-card p-1 shadow-lift animate-pop-in">
           {items.map(([r, label]) => (
-            <button key={r} onClick={() => { setOpen(false); onAdd(r) }}
-              className={cn('block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-ink/5')}>{label}</button>
+            <button
+              key={r}
+              onClick={() => {
+                setOpen(false)
+                onAdd(r)
+              }}
+              className={cn('block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-ink/5')}
+            >
+              {label}
+            </button>
           ))}
         </div>
       )}
     </div>
   )
 }
-

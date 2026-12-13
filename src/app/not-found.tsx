@@ -8,7 +8,9 @@ export default function NotFound() {
       <p className="mt-2 text-muted">The person may have been removed, or you may need to sign in to see them.</p>
       <div className="mt-6 flex gap-2">
         <ButtonLink href="/tree">Go to the tree</ButtonLink>
-        <ButtonLink href="/people" variant="secondary">Browse people</ButtonLink>
+        <ButtonLink href="/people" variant="secondary">
+          Browse people
+        </ButtonLink>
       </div>
     </main>
   )

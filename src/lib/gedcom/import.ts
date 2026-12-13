@@ -2,9 +2,7 @@
 // URLs, _PRIM, EVEN+TYPE, _MILT ...) but works with any GEDCOM 5.5 / 5.5.1 file.
 
 import { parseGedcom, child, children, childValue, type GedNode } from './parser'
-import type {
-  TreeData, TreePerson, TreeFamily, TreeEvent, TreeSource, TreeCitation, TreeMedia, Sex,
-} from './model'
+import type { TreeData, TreePerson, TreeFamily, TreeEvent, TreeSource, TreeCitation, TreeMedia, Sex } from './model'
 import { dateYear } from './dates'
 
 export interface ImportResult {
@@ -15,12 +13,52 @@ export interface ImportResult {
 
 // Tags under INDI / FAM that are structural, not events.
 const INDI_SKIP = new Set([
-  'NAME', 'SEX', 'FAMC', 'FAMS', 'NOTE', 'SOUR', 'OBJE', 'RESN', '_UID', 'UID', 'CHAN', 'RIN', 'RFN',
-  'AFN', 'REFN', 'SUBM', 'ASSO', 'ALIA', 'ANCI', 'DESI', '_UPD', '_PHOTO', '_PRIM', 'CREA', '_CREA',
+  'NAME',
+  'SEX',
+  'FAMC',
+  'FAMS',
+  'NOTE',
+  'SOUR',
+  'OBJE',
+  'RESN',
+  '_UID',
+  'UID',
+  'CHAN',
+  'RIN',
+  'RFN',
+  'AFN',
+  'REFN',
+  'SUBM',
+  'ASSO',
+  'ALIA',
+  'ANCI',
+  'DESI',
+  '_UPD',
+  '_PHOTO',
+  '_PRIM',
+  'CREA',
+  '_CREA',
 ])
 const FAM_SKIP = new Set([
-  'HUSB', 'WIFE', 'CHIL', 'NOTE', 'SOUR', 'OBJE', 'RESN', '_UID', 'UID', 'CHAN', 'RIN', 'REFN',
-  'SUBM', '_UPD', 'NCHI', '_STAT', '_MSTAT', 'CREA', '_CREA',
+  'HUSB',
+  'WIFE',
+  'CHIL',
+  'NOTE',
+  'SOUR',
+  'OBJE',
+  'RESN',
+  '_UID',
+  'UID',
+  'CHAN',
+  'RIN',
+  'REFN',
+  'SUBM',
+  '_UPD',
+  'NCHI',
+  '_STAT',
+  '_MSTAT',
+  'CREA',
+  '_CREA',
 ])
 
 const BURIAL_LIKE = new Set(['BURI', 'CREM', 'PROB', 'WILL'])
@@ -60,10 +98,16 @@ export function importGedcomText(text: string): ImportResult {
 
   for (const r of records) {
     if (r.tag === 'INDI') {
-      if (!r.xref) { warnings.push(`Line ${r.line}: individual without an id skipped`); continue }
+      if (!r.xref) {
+        warnings.push(`Line ${r.line}: individual without an id skipped`)
+        continue
+      }
       persons.push(readPerson(r, ctx, currentYear))
     } else if (r.tag === 'FAM') {
-      if (!r.xref) { warnings.push(`Line ${r.line}: family without an id skipped`); continue }
+      if (!r.xref) {
+        warnings.push(`Line ${r.line}: family without an id skipped`)
+        continue
+      }
       families.push(readFamily(r, ctx))
     }
   }
@@ -78,7 +122,10 @@ export function importGedcomText(text: string): ImportResult {
       if (!fam) continue
       const pedi = childValue(famc, 'PEDI')?.toLowerCase()
       let kid = fam.children.find(c => c.personId === r.xref)
-      if (!kid) { kid = { personId: r.xref }; fam.children.push(kid) }
+      if (!kid) {
+        kid = { personId: r.xref }
+        fam.children.push(kid)
+      }
       if (pedi && pedi !== 'birth' && !kid.pedigree) kid.pedigree = pedi
     }
   }
@@ -86,11 +133,20 @@ export function importGedcomText(text: string): ImportResult {
   // Integrity: drop links to people that don't exist.
   const ids = new Set(persons.map(p => p.id))
   for (const f of families) {
-    if (f.partner1Id && !ids.has(f.partner1Id)) { warnings.push(`Family ${f.id}: unknown partner ${f.partner1Id}`); f.partner1Id = undefined }
-    if (f.partner2Id && !ids.has(f.partner2Id)) { warnings.push(`Family ${f.id}: unknown partner ${f.partner2Id}`); f.partner2Id = undefined }
+    if (f.partner1Id && !ids.has(f.partner1Id)) {
+      warnings.push(`Family ${f.id}: unknown partner ${f.partner1Id}`)
+      f.partner1Id = undefined
+    }
+    if (f.partner2Id && !ids.has(f.partner2Id)) {
+      warnings.push(`Family ${f.id}: unknown partner ${f.partner2Id}`)
+      f.partner2Id = undefined
+    }
     const seen = new Set<string>()
     f.children = f.children.filter(c => {
-      if (!ids.has(c.personId)) { warnings.push(`Family ${f.id}: unknown child ${c.personId}`); return false }
+      if (!ids.has(c.personId)) {
+        warnings.push(`Family ${f.id}: unknown child ${c.personId}`)
+        return false
+      }
       if (seen.has(c.personId)) return false
       seen.add(c.personId)
       return true
@@ -102,8 +158,10 @@ export function importGedcomText(text: string): ImportResult {
   const uids = new Set<string>()
   for (const p of persons) {
     if (!p.uid) continue
-    if (uids.has(p.uid)) { warnings.push(`Duplicate _UID ${p.uid} on ${p.id}; ignoring it`); p.uid = undefined }
-    else uids.add(p.uid)
+    if (uids.has(p.uid)) {
+      warnings.push(`Duplicate _UID ${p.uid} on ${p.id}; ignoring it`)
+      p.uid = undefined
+    } else uids.add(p.uid)
   }
 
   inferDeceased(persons, usable, currentYear)
@@ -220,7 +278,13 @@ function inferDeceased(persons: TreePerson[], families: TreeFamily[], currentYea
       const parents = [f.partner1Id, f.partner2Id].filter(Boolean) as string[]
       const parentYs = parents.map(id => est.get(id)).filter((v): v is number => v !== undefined)
       const kidYs = f.children.map(c => est.get(c.personId)).filter((v): v is number => v !== undefined)
-      const parentGuess = parentYs.length ? Math.min(...parentYs) : marr ? marr - 25 : kidYs.length ? Math.min(...kidYs) - GEN : undefined
+      const parentGuess = parentYs.length
+        ? Math.min(...parentYs)
+        : marr
+          ? marr - 25
+          : kidYs.length
+            ? Math.min(...kidYs) - GEN
+            : undefined
       for (const id of parents) offer(id, parentGuess)
       for (const c of f.children) offer(c.personId, parentGuess !== undefined ? parentGuess + GEN : undefined)
     }
@@ -254,7 +318,9 @@ function readPerson(r: GedNode, ctx: Ctx, currentYear: number): TreePerson {
   const names = children(r, 'NAME')
   // Prefer the birth name; a NAME with TYPE married becomes marriedName.
   const primary = names.find(n => !/married/i.test(childValue(n, 'TYPE') || '')) || names[0]
-  let givenName = '', surname = '', suffix: string | undefined
+  let givenName = '',
+    surname = '',
+    suffix: string | undefined
   let prefix: string | undefined, nickname: string | undefined, marriedName: string | undefined
 
   if (primary) {
@@ -351,8 +417,14 @@ function readFamily(r: GedNode, ctx: Ctx): TreeFamily {
   const events: TreeEvent[] = []
   for (const c of r.children) {
     if (FAM_SKIP.has(c.tag)) continue
-    if (c.tag === 'MARR' && !marriage) { marriage = readEvent(c, ctx); continue }
-    if (c.tag === 'DIV' && !divorce) { divorce = readEvent(c, ctx); continue }
+    if (c.tag === 'MARR' && !marriage) {
+      marriage = readEvent(c, ctx)
+      continue
+    }
+    if (c.tag === 'DIV' && !divorce) {
+      divorce = readEvent(c, ctx)
+      continue
+    }
     const isEventLike = c.children.some(g => g.tag === 'DATE' || g.tag === 'PLAC' || g.tag === 'TYPE') || c.value.trim()
     if (isEventLike) events.push(readEvent(c, ctx))
   }

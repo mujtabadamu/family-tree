@@ -5,7 +5,13 @@ import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export function Dialog({
-  open, onOpenChange, title, description, children, className, wide,
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  className,
+  wide,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -30,7 +36,11 @@ export function Dialog({
           <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-line bg-card/95 px-6 py-4 backdrop-blur">
             <div>
               <D.Title className="font-display text-xl text-ink">{title}</D.Title>
-              {description ? <D.Description className="mt-0.5 text-sm text-muted">{description}</D.Description> : <D.Description className="sr-only">{title}</D.Description>}
+              {description ? (
+                <D.Description className="mt-0.5 text-sm text-muted">{description}</D.Description>
+              ) : (
+                <D.Description className="sr-only">{title}</D.Description>
+              )}
             </div>
             <D.Close className="-mr-2 rounded-lg p-2 text-muted hover:bg-ink/5 hover:text-ink" aria-label="Close">
               <X className="size-4" />

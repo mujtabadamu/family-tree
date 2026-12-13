@@ -1,0 +1,2 @@
+# Same checks as CI, so a push never breaks the build on GitHub or Vercel.
+npm run ci:check

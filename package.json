@@ -8,12 +8,20 @@
     "vercel-build": "prisma generate && prisma migrate deploy && next build",
     "postinstall": "prisma generate",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
-    "setup": "prisma migrate deploy && tsx prisma/seed.ts"
+    "setup": "prisma migrate deploy && tsx prisma/seed.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "security:audit": "npm audit --omit=dev --audit-level=high",
+    "security:secrets": "gitleaks git --redact --verbose",
+    "security": "npm run security:audit && npm run security:secrets",
+    "ci:check": "npm run typecheck && npm run lint && npm run test && npm run format:check && npm run security && npm run build",
+    "pre-commit": "lint-staged",
+    "prepare": "husky"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -29,7 +37,7 @@
     "clsx": "^2.1.1",
     "fflate": "^0.8.4",
     "lucide-react": "^1.14.0",
-    "next": "16.2.4",
+    "next": "16.5.1",
     "next-auth": "^4.24.14",
     "prisma": "^6.2.1",
     "react": "19.2.4",
@@ -39,6 +47,8 @@
     "zod": "^4.4.1"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@tailwindcss/postcss": "^4",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^24.19.5",
@@ -46,10 +56,23 @@
     "@types/react-dom": "^19",
     "dotenv": "^18.0.10",
     "eslint": "^9",
-    "eslint-config-next": "16.2.4",
+    "eslint-config-next": "16.5.1",
+    "eslint-config-prettier": "^10.2.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
     "tailwindcss": "^4",
     "tsx": "^4.19.2",
     "typescript": "^5",
     "vitest": "^5.1.2"
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,jsx,ts,mts,tsx}": [
+      "eslint --fix --no-warn-ignored",
+      "prettier --write"
+    ],
+    "*.{json,md,css,yml,yaml}": [
+      "prettier --write"
+    ]
   }
 }

@@ -8,10 +8,23 @@ import { layoutFan } from '../fan-layout'
 import type { GraphPayload } from '../graph-types'
 
 function sampleGraph() {
-  const { data } = importGedcomText(readFileSync(join(__dirname, '../gedcom/__tests__/fixtures/myheritage-sample.ged'), 'utf8'))
+  const { data } = importGedcomText(
+    readFileSync(join(__dirname, '../gedcom/__tests__/fixtures/myheritage-sample.ged'), 'utf8'),
+  )
   return new FamilyGraph({
-    people: data.persons.map(p => ({ id: p.id, given: p.givenName, surname: p.surname, sex: p.sex, living: p.isLiving })),
-    families: data.families.map(f => ({ id: f.id, p1: f.partner1Id, p2: f.partner2Id, children: f.children.map(c => ({ id: c.personId, pedigree: c.pedigree })) })),
+    people: data.persons.map(p => ({
+      id: p.id,
+      given: p.givenName,
+      surname: p.surname,
+      sex: p.sex,
+      living: p.isLiving,
+    })),
+    families: data.families.map(f => ({
+      id: f.id,
+      p1: f.partner1Id,
+      p2: f.partner2Id,
+      children: f.children.map(c => ({ id: c.personId, pedigree: c.pedigree })),
+    })),
     version: '1',
   })
 }
@@ -22,7 +35,11 @@ function bigGraph(target: number): GraphPayload {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const people: GraphPayload['people'] = []
   const families: GraphPayload['families'] = []
-  const add = (sex: 'M' | 'F') => { const id = `p${people.length}`; people.push({ id, given: id, surname: 'X', sex, living: false }); return id }
+  const add = (sex: 'M' | 'F') => {
+    const id = `p${people.length}`
+    people.push({ id, given: id, surname: 'X', sex, living: false })
+    return id
+  }
   let generation = [add('M'), add('M')]
   while (people.length < target) {
     const next: string[] = []
@@ -34,7 +51,12 @@ function bigGraph(target: number): GraphPayload {
         const kids: string[] = []
         const n = Math.floor(rnd() * 6)
         for (let k = 0; k < n && people.length < target; k++) kids.push(add(rnd() < 0.5 ? 'M' : 'F'))
-        families.push({ id: `f${families.length}`, p1: sex === 'M' ? person : spouse, p2: sex === 'M' ? spouse : person, children: kids.map(id => ({ id })) })
+        families.push({
+          id: `f${families.length}`,
+          p1: sex === 'M' ? person : spouse,
+          p2: sex === 'M' ? spouse : person,
+          children: kids.map(id => ({ id })),
+        })
         next.push(...kids)
       }
     }
@@ -47,8 +69,10 @@ function bigGraph(target: number): GraphPayload {
 function assertNoOverlap(l: Layout) {
   const sorted = [...l.nodes].sort((a, b) => a.y - b.y || a.x - b.x)
   for (let i = 1; i < sorted.length; i++) {
-    const a = sorted[i - 1], b = sorted[i]
-    if (Math.abs(a.y - b.y) < CARD_H) expect(Math.abs(a.x - b.x), `${a.key} overlaps ${b.key}`).toBeGreaterThanOrEqual(CARD_W)
+    const a = sorted[i - 1],
+      b = sorted[i]
+    if (Math.abs(a.y - b.y) < CARD_H)
+      expect(Math.abs(a.x - b.x), `${a.key} overlaps ${b.key}`).toBeGreaterThanOrEqual(CARD_W)
   }
 }
 
@@ -74,7 +98,8 @@ describe('family graph', () => {
 describe('tree layout', () => {
   it('never overlaps cards on the sample', () => {
     const g = sampleGraph()
-    for (const id of g.people.keys()) assertNoOverlap(layoutTree(g, id, { ancestors: 4, descendants: 4, siblings: true, placeholders: true }))
+    for (const id of g.people.keys())
+      assertNoOverlap(layoutTree(g, id, { ancestors: 4, descendants: 4, siblings: true, placeholders: true }))
   })
 
   it('handles a 3,000 person tree quickly and without overlaps', () => {
@@ -93,11 +118,13 @@ describe('tree layout', () => {
 })
 
 function assertNoOverlapAny(l: Layout) {
-  for (let i = 0; i < l.nodes.length; i++) for (let j = i + 1; j < l.nodes.length; j++) {
-    const a = l.nodes[i], b = l.nodes[j]
-    const overlap = Math.abs(a.x - b.x) < CARD_W && Math.abs(a.y - b.y) < CARD_H
-    expect(overlap, `${a.key} overlaps ${b.key}`).toBe(false)
-  }
+  for (let i = 0; i < l.nodes.length; i++)
+    for (let j = i + 1; j < l.nodes.length; j++) {
+      const a = l.nodes[i],
+        b = l.nodes[j]
+      const overlap = Math.abs(a.x - b.x) < CARD_W && Math.abs(a.y - b.y) < CARD_H
+      expect(overlap, `${a.key} overlaps ${b.key}`).toBe(false)
+    }
 }
 
 describe('chart conventions', () => {
@@ -114,7 +141,9 @@ describe('chart conventions', () => {
 
   it('lays out a pedigree left to right without overlaps', () => {
     const g = new FamilyGraph(bigGraph(3000))
-    const deep = [...g.people.keys()].reverse().find(id => g.parents(id).father && g.parents(g.parents(id).father!).father)!
+    const deep = [...g.people.keys()]
+      .reverse()
+      .find(id => g.parents(id).father && g.parents(g.parents(id).father!).father)!
     const l = layoutPedigree(g, deep, { generations: 5, placeholders: true })
     expect(l.orientation).toBe('h')
     const focus = l.nodes.find(n => n.role === 'focus')!
@@ -126,7 +155,9 @@ describe('chart conventions', () => {
 
   it('builds fan-chart sectors per generation', () => {
     const g = new FamilyGraph(bigGraph(3000))
-    const deep = [...g.people.keys()].reverse().find(id => g.parents(id).father && g.parents(g.parents(id).father!).father)!
+    const deep = [...g.people.keys()]
+      .reverse()
+      .find(id => g.parents(id).father && g.parents(g.parents(id).father!).father)!
     const fan = layoutFan(g, deep, 4, false)
     const { father, mother } = g.parents(deep)
     expect(fan.slots.find(s => s.gen === 1 && s.relation === 'father')?.id).toBe(father)
@@ -138,8 +169,22 @@ describe('chart conventions', () => {
   })
 
   it('rounds connector corners', () => {
-    expect(roundedPath([[0, 0], [0, 50], [100, 50], [100, 100]])).toBe('M0,0 L0,40 Q0,50 10,50 L90,50 Q100,50 100,60 L100,100')
+    expect(
+      roundedPath([
+        [0, 0],
+        [0, 50],
+        [100, 50],
+        [100, 100],
+      ]),
+    ).toBe('M0,0 L0,40 Q0,50 10,50 L90,50 Q100,50 100,60 L100,100')
     // A straight drop stays straight.
-    expect(roundedPath([[0, 0], [0, 50], [0, 50], [0, 100]])).toBe('M0,0 L0,100')
+    expect(
+      roundedPath([
+        [0, 0],
+        [0, 50],
+        [0, 50],
+        [0, 100],
+      ]),
+    ).toBe('M0,0 L0,100')
   })
 })

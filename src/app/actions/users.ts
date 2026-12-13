@@ -15,7 +15,9 @@ const newUser = z.object({
 })
 
 async function wrap(fn: () => Promise<ActionResult>): Promise<ActionResult> {
-  try { return await fn() } catch (e) {
+  try {
+    return await fn()
+  } catch (e) {
     if (e instanceof AuthError) return { ok: false, error: e.message }
     console.error(e)
     return { ok: false, error: 'Something went wrong' }

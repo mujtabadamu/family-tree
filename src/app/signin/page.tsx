@@ -16,7 +16,11 @@ export default async function SignInPage(props: PageProps<'/signin'>) {
         <h1 className="text-center font-display text-3xl text-ink">Welcome back</h1>
         <p className="mt-2 text-center text-sm text-muted">Sign in to see everyone in the {SITE_NAME}.</p>
         <div className="mt-8 rounded-2xl border border-line bg-card p-6 shadow-card">
-          <SignInForm callbackUrl={target} google={isGoogleEnabled()} initialError={typeof error === 'string' ? error : undefined} />
+          <SignInForm
+            callbackUrl={target}
+            google={isGoogleEnabled()}
+            initialError={typeof error === 'string' ? error : undefined}
+          />
         </div>
         <p className="mt-6 text-center text-xs text-muted">No account? Ask a family administrator to add you.</p>
       </div>

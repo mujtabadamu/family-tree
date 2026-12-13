@@ -6,7 +6,11 @@ export async function GET(req: Request) {
   const viewer = await getCurrentUser()
   // ETag lets the browser revalidate cheaply: unchanged trees return 304.
   const etag = `"${await treeVersion()}-${viewer ? 'u' + (viewer.personId ?? '') : 'a'}"`
-  const headers: Record<string, string> = { ETag: etag, 'Cache-Control': 'private, no-cache', Vary: 'Cookie, Accept-Encoding' }
+  const headers: Record<string, string> = {
+    ETag: etag,
+    'Cache-Control': 'private, no-cache',
+    Vary: 'Cookie, Accept-Encoding',
+  }
   if (req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers })
 
   const json = JSON.stringify(await loadGraph(viewer))

@@ -20,7 +20,9 @@ export function CommandPalette() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
+      const typing =
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
       if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) {
         e.preventDefault()
         setOpen(o => !o)
@@ -29,7 +31,10 @@ export function CommandPalette() {
     const onOpen = () => setOpen(true)
     window.addEventListener('keydown', onKey)
     window.addEventListener(OPEN_EVENT, onOpen)
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener(OPEN_EVENT, onOpen) }
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener(OPEN_EVENT, onOpen)
+    }
   }, [])
 
   return (
@@ -56,12 +61,15 @@ function PaletteBody({ onDone }: { onDone: () => void }) {
 
   const results = useMemo(() => (graph && q.trim() ? graph.search(q, 30) : []), [graph, q])
 
-  const go = useCallback((id: string, toProfile: boolean) => {
-    onDone()
-    if (toProfile) router.push(`/people/${id}`)
-    else if (pathname === '/tree') window.dispatchEvent(new CustomEvent('tree-focus', { detail: id }))
-    else router.push(`/tree?focus=${id}`)
-  }, [onDone, router, pathname])
+  const go = useCallback(
+    (id: string, toProfile: boolean) => {
+      onDone()
+      if (toProfile) router.push(`/people/${id}`)
+      else if (pathname === '/tree') window.dispatchEvent(new CustomEvent('tree-focus', { detail: id }))
+      else router.push(`/tree?focus=${id}`)
+    },
+    [onDone, router, pathname],
+  )
 
   useEffect(() => {
     listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
@@ -70,9 +78,18 @@ function PaletteBody({ onDone }: { onDone: () => void }) {
   return (
     <div
       onKeyDown={e => {
-        if (e.key === 'ArrowDown') { e.preventDefault(); setActive(a => Math.min(a + 1, results.length - 1)) }
-        if (e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(a - 1, 0)) }
-        if (e.key === 'Enter' && results[active]) { e.preventDefault(); go(results[active].id, e.metaKey || e.ctrlKey) }
+        if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          setActive(a => Math.min(a + 1, results.length - 1))
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault()
+          setActive(a => Math.max(a - 1, 0))
+        }
+        if (e.key === 'Enter' && results[active]) {
+          e.preventDefault()
+          go(results[active].id, e.metaKey || e.ctrlKey)
+        }
       }}
     >
       <div className="flex items-center gap-3 border-b border-line px-4">
@@ -80,7 +97,10 @@ function PaletteBody({ onDone }: { onDone: () => void }) {
         <input
           autoFocus
           value={q}
-          onChange={e => { setQ(e.target.value); setActive(0) }}
+          onChange={e => {
+            setQ(e.target.value)
+            setActive(0)
+          }}
           placeholder="Search by name or nickname…"
           className="h-14 flex-1 bg-transparent text-base outline-none placeholder:text-muted/70"
         />
@@ -99,19 +119,26 @@ function PaletteBody({ onDone }: { onDone: () => void }) {
         )}
         {results.map((p, i) => {
           const parents = graph!.parents(p.id)
-          const parentNames = [parents.father, parents.mother].map(id => id && graph!.get(id)?.given).filter(Boolean).join(' & ')
+          const parentNames = [parents.father, parents.mother]
+            .map(id => id && graph!.get(id)?.given)
+            .filter(Boolean)
+            .join(' & ')
           return (
             <button
               key={p.id}
               data-index={i}
               onMouseMove={() => setActive(i)}
               onClick={e => go(p.id, e.metaKey || e.ctrlKey)}
-              className={cn('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left', i === active && 'bg-brand-soft')}
+              className={cn(
+                'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left',
+                i === active && 'bg-brand-soft',
+              )}
             >
               <Avatar given={p.given} surname={p.surname} sex={p.sex} photo={p.photo} size="sm" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-ink">
-                  {displayName(p)}{p.nick && <span className="font-normal text-muted"> “{p.nick}”</span>}
+                  {displayName(p)}
+                  {p.nick && <span className="font-normal text-muted"> “{p.nick}”</span>}
                 </span>
                 <span className="block truncate text-xs text-muted">
                   {[lifespan(p), parentNames && `child of ${parentNames}`].filter(Boolean).join(' · ') || ' '}
@@ -129,7 +156,9 @@ function PaletteBody({ onDone }: { onDone: () => void }) {
 
       <div className="flex items-center justify-between border-t border-line bg-paper/60 px-4 py-2 text-[11px] text-muted">
         <span>↑↓ to move · ↵ open in tree</span>
-        <span className="flex items-center gap-1"><User className="size-3" /> ⌘↵ open profile</span>
+        <span className="flex items-center gap-1">
+          <User className="size-3" /> ⌘↵ open profile
+        </span>
       </div>
     </div>
   )

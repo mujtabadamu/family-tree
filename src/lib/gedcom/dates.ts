@@ -10,8 +10,18 @@ const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 const MONTH_ALIASES: Record<string, number> = {}
 MONTHS.forEach((m, i) => (MONTH_ALIASES[m] = i + 1))
 ;[
-  'january', 'february', 'march', 'april', 'may', 'june',
-  'july', 'august', 'september', 'october', 'november', 'december',
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
 ].forEach((m, i) => {
   MONTH_ALIASES[m.toUpperCase()] = i + 1
   MONTH_ALIASES[m.slice(0, 3).toUpperCase()] = i + 1
@@ -19,8 +29,7 @@ MONTHS.forEach((m, i) => (MONTH_ALIASES[m] = i + 1))
 })
 
 export type DateQualifier =
-  | 'exact' | 'about' | 'estimated' | 'calculated'
-  | 'before' | 'after' | 'between' | 'from' | 'to' | 'text'
+  'exact' | 'about' | 'estimated' | 'calculated' | 'before' | 'after' | 'between' | 'from' | 'to' | 'text'
 
 export interface SimpleDate {
   year?: number
@@ -105,8 +114,7 @@ export function parseGedcomDate(raw?: string | null): ParsedDate | null {
 
   const up = s.toUpperCase()
 
-  const between = up.match(/^(?:BET\.?|BETWEEN)\s+(.+?)\s+(?:AND|-|–)\s+(.+)$/)
-    || rangeMatch(up)
+  const between = up.match(/^(?:BET\.?|BETWEEN)\s+(.+?)\s+(?:AND|-|–)\s+(.+)$/) || rangeMatch(up)
   if (between) {
     const a = parseSimple(between[1])
     const b = parseSimple(between[2])
@@ -169,15 +177,24 @@ export function formatDate(raw?: string | null): string {
   if (d.qualifier === 'text') return d.text || ''
   const main = fmtSimple(d)
   switch (d.qualifier) {
-    case 'about': return `c. ${main}`
-    case 'estimated': return `est. ${main}`
-    case 'calculated': return `calc. ${main}`
-    case 'before': return `before ${main}`
-    case 'after': return `after ${main}`
-    case 'from': return `from ${main}`
-    case 'to': return `until ${main}`
-    case 'between': return d.end ? `${main} – ${fmtSimple(d.end)}` : main
-    default: return main
+    case 'about':
+      return `c. ${main}`
+    case 'estimated':
+      return `est. ${main}`
+    case 'calculated':
+      return `calc. ${main}`
+    case 'before':
+      return `before ${main}`
+    case 'after':
+      return `after ${main}`
+    case 'from':
+      return `from ${main}`
+    case 'to':
+      return `until ${main}`
+    case 'between':
+      return d.end ? `${main} – ${fmtSimple(d.end)}` : main
+    default:
+      return main
   }
 }
 
@@ -186,10 +203,16 @@ export function formatYear(raw?: string | null): string {
   const d = parseGedcomDate(raw)
   if (!d?.year) return ''
   switch (d.qualifier) {
-    case 'about': case 'estimated': case 'calculated': return `c.${d.year}`
-    case 'before': return `<${d.year}`
-    case 'after': return `>${d.year}`
-    default: return String(d.year)
+    case 'about':
+    case 'estimated':
+    case 'calculated':
+      return `c.${d.year}`
+    case 'before':
+      return `<${d.year}`
+    case 'after':
+      return `>${d.year}`
+    default:
+      return String(d.year)
   }
 }
 
@@ -214,14 +237,23 @@ export function normalizeDateInput(input?: string | null): string | null {
   const main = gedSimple(d)
   const textSuffix = d.text ? ` (${d.text})` : ''
   switch (d.qualifier) {
-    case 'about': return `ABT ${main}${textSuffix}`
-    case 'estimated': return `EST ${main}${textSuffix}`
-    case 'calculated': return `CAL ${main}${textSuffix}`
-    case 'before': return `BEF ${main}${textSuffix}`
-    case 'after': return `AFT ${main}${textSuffix}`
-    case 'from': return `FROM ${main}${textSuffix}`
-    case 'to': return `TO ${main}${textSuffix}`
-    case 'between': return d.end ? `BET ${main} AND ${gedSimple(d.end)}${textSuffix}` : main
-    default: return `${main}${textSuffix}`
+    case 'about':
+      return `ABT ${main}${textSuffix}`
+    case 'estimated':
+      return `EST ${main}${textSuffix}`
+    case 'calculated':
+      return `CAL ${main}${textSuffix}`
+    case 'before':
+      return `BEF ${main}${textSuffix}`
+    case 'after':
+      return `AFT ${main}${textSuffix}`
+    case 'from':
+      return `FROM ${main}${textSuffix}`
+    case 'to':
+      return `TO ${main}${textSuffix}`
+    case 'between':
+      return d.end ? `BET ${main} AND ${gedSimple(d.end)}${textSuffix}` : main
+    default:
+      return `${main}${textSuffix}`
   }
 }

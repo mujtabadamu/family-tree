@@ -36,7 +36,10 @@ export const authOptions: NextAuthOptions = {
       if (user) token.id = user.id
       // Re-read role on every token refresh so role changes apply without re-login.
       if (token.id) {
-        const u = await db.user.findUnique({ where: { id: token.id as string }, select: { role: true, personId: true } })
+        const u = await db.user.findUnique({
+          where: { id: token.id as string },
+          select: { role: true, personId: true },
+        })
         token.role = u?.role ?? 'VIEWER'
         token.personId = u?.personId ?? null
       }
@@ -82,7 +85,9 @@ export function hasRole(user: CurrentUser | null, role: Role): boolean {
 }
 
 export class AuthError extends Error {
-  constructor(public status: 401 | 403) { super(status === 401 ? 'Please sign in' : 'You do not have permission to do that') }
+  constructor(public status: 401 | 403) {
+    super(status === 401 ? 'Please sign in' : 'You do not have permission to do that')
+  }
 }
 
 export async function requireRole(role: Role): Promise<CurrentUser> {

@@ -38,7 +38,10 @@ export function ImportPanel({ hasTree }: { hasTree: boolean }) {
     fd.append('file', file)
     try {
       const res = await fetch('/api/import', { method: 'POST', body: fd })
-      if (res.status === 413) throw new Error('This file is too big for the server to accept (hosted sites usually allow about 4.5 MB). Zip the .ged file and upload the .zip instead — it shrinks to roughly a tenth.')
+      if (res.status === 413)
+        throw new Error(
+          'This file is too big for the server to accept (hosted sites usually allow about 4.5 MB). Zip the .ged file and upload the .zip instead — it shrinks to roughly a tenth.',
+        )
       const body = await res.json().catch(() => ({ error: `Upload failed (${res.status})` }))
       if (!res.ok) throw new Error(body.error || 'Upload failed')
       setStage({ kind: 'preview', preview: body })
@@ -79,7 +82,10 @@ export function ImportPanel({ hasTree }: { hasTree: boolean }) {
 
       {(stage.kind === 'idle' || stage.kind === 'uploading') && (
         <div
-          onDragOver={e => { e.preventDefault(); setDragging(true) }}
+          onDragOver={e => {
+            e.preventDefault()
+            setDragging(true)
+          }}
           onDragLeave={() => setDragging(false)}
           onDrop={e => {
             e.preventDefault()
@@ -90,11 +96,22 @@ export function ImportPanel({ hasTree }: { hasTree: boolean }) {
           onClick={() => stage.kind === 'idle' && input.current?.click()}
           className={cn(
             'flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-14 text-center transition',
-            dragging ? 'border-brand bg-brand-soft' : 'border-line-strong bg-card hover:border-brand/60 hover:bg-brand-soft/40',
+            dragging
+              ? 'border-brand bg-brand-soft'
+              : 'border-line-strong bg-card hover:border-brand/60 hover:bg-brand-soft/40',
           )}
         >
-          <input ref={input} type="file" accept=".ged,.gedcom,.zip,text/plain" hidden
-            onChange={e => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = '' }} />
+          <input
+            ref={input}
+            type="file"
+            accept=".ged,.gedcom,.zip,text/plain"
+            hidden
+            onChange={e => {
+              const f = e.target.files?.[0]
+              if (f) void upload(f)
+              e.target.value = ''
+            }}
+          />
           {stage.kind === 'uploading' ? (
             <>
               <Loader2 className="size-9 animate-spin text-brand" />
@@ -103,9 +120,13 @@ export function ImportPanel({ hasTree }: { hasTree: boolean }) {
             </>
           ) : (
             <>
-              <span className="flex size-14 items-center justify-center rounded-2xl bg-brand-soft text-brand"><UploadCloud className="size-7" /></span>
+              <span className="flex size-14 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                <UploadCloud className="size-7" />
+              </span>
               <p className="mt-4 font-medium text-ink">Drop your GEDCOM file here, or click to choose</p>
-              <p className="mt-1 text-sm text-muted">.ged or .zip, exported from MyHeritage, Ancestry, FamilySearch, Gramps…</p>
+              <p className="mt-1 text-sm text-muted">
+                .ged or .zip, exported from MyHeritage, Ancestry, FamilySearch, Gramps…
+              </p>
               <p className="mt-4 text-xs text-muted">You’ll see a preview before anything changes.</p>
             </>
           )}
@@ -129,12 +150,17 @@ export function ImportPanel({ hasTree }: { hasTree: boolean }) {
             <div className="flex-1">
               <h3 className="font-display text-xl text-ink">Import complete</h3>
               <p className="mt-1 text-sm text-ink-soft">
-                {plural(stage.plan.totals.persons, 'person', 'people')} and {plural(stage.plan.totals.families, 'family', 'families')} are in the tree
-                {' '}(took {(stage.durationMs / 1000).toFixed(1)}s).
+                {plural(stage.plan.totals.persons, 'person', 'people')} and{' '}
+                {plural(stage.plan.totals.families, 'family', 'families')} are in the tree (took{' '}
+                {(stage.durationMs / 1000).toFixed(1)}s).
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
-                <ButtonLink href="/tree">Explore the tree <ArrowRight className="size-4" /></ButtonLink>
-                <Button variant="secondary" onClick={() => setStage({ kind: 'idle' })}><RotateCcw className="size-4" /> Import another file</Button>
+                <ButtonLink href="/tree">
+                  Explore the tree <ArrowRight className="size-4" />
+                </ButtonLink>
+                <Button variant="secondary" onClick={() => setStage({ kind: 'idle' })}>
+                  <RotateCcw className="size-4" /> Import another file
+                </Button>
               </div>
             </div>
           </div>
@@ -144,8 +170,18 @@ export function ImportPanel({ hasTree }: { hasTree: boolean }) {
   )
 }
 
-function PreviewCard({ preview, hasTree, applying, onApply, onCancel }: {
-  preview: Preview; hasTree: boolean; applying: boolean; onApply: () => void; onCancel: () => void
+function PreviewCard({
+  preview,
+  hasTree,
+  applying,
+  onApply,
+  onCancel,
+}: {
+  preview: Preview
+  hasTree: boolean
+  applying: boolean
+  onApply: () => void
+  onCancel: () => void
 }) {
   const { plan } = preview
   const [showWarnings, setShowWarnings] = useState(false)
@@ -156,7 +192,9 @@ function PreviewCard({ preview, hasTree, applying, onApply, onCancel }: {
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-ink">{preview.fileName}</p>
           <p className="text-xs text-muted">
-            {preview.source ? `Exported from ${preview.source === 'MYHERITAGE' ? 'MyHeritage' : preview.source}` : 'GEDCOM file'}
+            {preview.source
+              ? `Exported from ${preview.source === 'MYHERITAGE' ? 'MyHeritage' : preview.source}`
+              : 'GEDCOM file'}
             {plan.dateRange.from && ` · births ${plan.dateRange.from}–${plan.dateRange.to}`}
           </p>
         </div>
@@ -181,25 +219,39 @@ function PreviewCard({ preview, hasTree, applying, onApply, onCancel }: {
           <div className="space-y-1.5">
             <p className="font-medium text-ink">What will happen</p>
             <ul className="space-y-1 text-ink-soft">
-              <li><b className="text-brand tabular">{plan.updated.toLocaleString()}</b> people already here will be updated (their links keep working)</li>
-              <li><b className="text-brand tabular">{plan.created.toLocaleString()}</b> new people will be added</li>
+              <li>
+                <b className="text-brand tabular">{plan.updated.toLocaleString()}</b> people already here will be
+                updated (their links keep working)
+              </li>
+              <li>
+                <b className="text-brand tabular">{plan.created.toLocaleString()}</b> new people will be added
+              </li>
               {plan.removed > 0 && (
                 <li className="text-danger">
                   <b className="tabular">{plan.removed.toLocaleString()}</b> people not in this file will be removed
-                  {plan.removedSample.length > 0 && <span className="text-muted"> (e.g. {plan.removedSample.slice(0, 5).join(', ')})</span>}
+                  {plan.removedSample.length > 0 && (
+                    <span className="text-muted"> (e.g. {plan.removedSample.slice(0, 5).join(', ')})</span>
+                  )}
                 </li>
               )}
             </ul>
-            <p className="text-xs text-muted">The file becomes the source of truth: edits made here since the last import are replaced.</p>
+            <p className="text-xs text-muted">
+              The file becomes the source of truth: edits made here since the last import are replaced.
+            </p>
           </div>
         ) : (
-          <p className="text-ink-soft">This will create your tree with {plural(plan.totals.persons, 'person', 'people')}, {plural(plan.livingCount, 'of them', 'of them')} living.</p>
+          <p className="text-ink-soft">
+            This will create your tree with {plural(plan.totals.persons, 'person', 'people')},{' '}
+            {plural(plan.livingCount, 'of them', 'of them')} living.
+          </p>
         )}
 
         {plan.surnames.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {plan.surnames.map(s => (
-              <span key={s.name} className="rounded-full bg-paper px-2.5 py-1 text-xs text-ink-soft">{s.name} <span className="text-muted tabular">{s.count}</span></span>
+              <span key={s.name} className="rounded-full bg-paper px-2.5 py-1 text-xs text-ink-soft">
+                {s.name} <span className="text-muted tabular">{s.count}</span>
+              </span>
             ))}
           </div>
         )}
@@ -207,11 +259,14 @@ function PreviewCard({ preview, hasTree, applying, onApply, onCancel }: {
         {preview.warningCount > 0 && (
           <div className="rounded-xl bg-gold-soft px-4 py-3 text-xs text-ink-soft">
             <button onClick={() => setShowWarnings(s => !s)} className="flex items-center gap-2 font-medium text-gold">
-              <AlertTriangle className="size-3.5" /> {plural(preview.warningCount, 'small issue')} found. These are skipped, the rest imports fine.
+              <AlertTriangle className="size-3.5" /> {plural(preview.warningCount, 'small issue')} found. These are
+              skipped, the rest imports fine.
             </button>
             {showWarnings && (
               <ul className="mt-2 max-h-40 list-disc space-y-0.5 overflow-y-auto pl-5 scrollbar-thin">
-                {preview.warnings.map((w, i) => <li key={i}>{w}</li>)}
+                {preview.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
               </ul>
             )}
           </div>
@@ -219,7 +274,9 @@ function PreviewCard({ preview, hasTree, applying, onApply, onCancel }: {
       </div>
 
       <div className="flex items-center justify-end gap-2 border-t border-line bg-paper/60 px-6 py-4">
-        <Button variant="ghost" onClick={onCancel} disabled={applying}>Cancel</Button>
+        <Button variant="ghost" onClick={onCancel} disabled={applying}>
+          Cancel
+        </Button>
         <Button onClick={onApply} loading={applying}>
           {applying ? 'Importing…' : `Import ${plural(plan.totals.persons, 'person', 'people')}`}
         </Button>
