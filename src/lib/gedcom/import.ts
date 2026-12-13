@@ -1,6 +1,7 @@
 // GEDCOM records -> TreeData. Tuned for MyHeritage exports (_UID, _MARNM, OBJE/FILE
 // URLs, _PRIM, EVEN+TYPE, _MILT ...) but works with any GEDCOM 5.5 / 5.5.1 file.
 
+import { parseCoupleStatus } from '../relationship'
 import { parseGedcom, child, children, childValue, type GedNode } from './parser'
 import type { TreeData, TreePerson, TreeFamily, TreeEvent, TreeSource, TreeCitation, TreeMedia, Sex } from './model'
 import { dateYear } from './dates'
@@ -429,12 +430,10 @@ function readFamily(r: GedNode, ctx: Ctx): TreeFamily {
     if (isEventLike) events.push(readEvent(c, ctx))
   }
 
-  const statusRaw = (childValue(r, '_STAT') || childValue(r, '_MSTAT') || '').toLowerCase()
-  let status: string | undefined
-  if (divorce || /divorc/.test(statusRaw)) status = 'divorced'
-  else if (/separat/.test(statusRaw)) status = 'separated'
-  else if (/partner|friend|engag|unmarried|never/.test(statusRaw)) status = 'partners'
-  else if (marriage || /marri/.test(statusRaw)) status = 'married'
+  const statusRaw = childValue(r, '_STAT') || childValue(r, '_MSTAT') || ''
+  let status: string | undefined = parseCoupleStatus(statusRaw)
+  if (divorce && (!status || status === 'married' || status === 'other')) status = 'divorced'
+  if (!status && marriage) status = 'married'
 
   const kids = children(r, 'CHIL').map(c => {
     const rel = (childValue(c, '_FREL') || childValue(c, '_MREL') || childValue(c, 'PEDI') || '').toLowerCase()

@@ -2,6 +2,7 @@
 // names, all events with dates/places/notes/citations, families with pedigree,
 // sources, media links, privacy flags and _UID ids.
 
+import { isCoupleStatus, STATUS_LABEL } from '../relationship'
 import type { TreeData, TreeEvent, TreeCitation, TreeMedia } from './model'
 
 const MAX_LINE = 240
@@ -136,6 +137,8 @@ export function exportGedcom(data: TreeData, opts: ExportOptions = {}): string {
       for (const ev of f.events) writeEvent(1, ev)
       if (f.divorce) writeEvent(1, f.divorce, true)
       else if (f.status === 'divorced') line(1, 'DIV', 'Y')
+      // Relationship type (MyHeritage-style), so a re-import keeps e.g. "Engaged" or "Separated".
+      if (f.status && isCoupleStatus(f.status) && f.status !== 'married') line(1, '_STAT', STATUS_LABEL[f.status])
       if (f.notes) line(1, 'NOTE', f.notes)
       writeCitations(1, f.citations)
     }

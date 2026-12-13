@@ -6,6 +6,7 @@ import { useGraph } from '@/components/graph/graph-store'
 import { Avatar } from '@/components/ui/avatar'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { EditPersonDialog } from '@/components/person/edit-dialogs'
+import { toPartnerships } from '@/lib/relationship'
 import { displayName, lifespan } from '@/lib/graph'
 import type { PersonDetail } from '@/lib/person-server'
 import type { Relation } from '@/lib/validation'
@@ -161,6 +162,7 @@ export function PersonPanel({
           onOpenChange={setEditing}
           personId={id}
           defaults={{ ...detail, birthDate: detail.raw.birthDate, deathDate: detail.raw.deathDate }}
+          partnerships={toPartnerships(detail.families)}
         />
       )}
     </aside>

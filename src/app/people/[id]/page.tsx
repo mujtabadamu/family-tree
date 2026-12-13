@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- media is hosted elsewhere (e.g. MyHeritage) */
+import { toPartnerships, partnerTitle, isCoupleStatus, STATUS_LABEL } from '@/lib/relationship'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -83,6 +84,7 @@ export default async function PersonPage(props: PageProps<'/people/[id]'>) {
               photoUrl: p.photoUrl,
               notes: p.notes,
             }}
+            partnerships={toPartnerships(p.families)}
           />
         </div>
       </header>
@@ -184,13 +186,22 @@ export default async function PersonPage(props: PageProps<'/people/[id]'>) {
               ) : (
                 <p className="text-sm text-muted">Other parent unknown</p>
               )}
-              {(f.marriage || f.marriagePlace || f.divorce) && (
+              {(f.status || f.marriage || f.marriagePlace || f.divorce) && (
                 <p className="mt-2 text-xs text-muted">
-                  {f.marriage || f.marriagePlace
-                    ? `Married ${[f.marriage, f.marriagePlace].filter(Boolean).join(', ')}`
-                    : ''}
-                  {f.divorce && ` · Divorced ${f.divorce}`}
-                  {!f.divorce && f.status === 'divorced' && ' · Divorced'}
+                  {[
+                    f.partner && f.status ? partnerTitle(f.status, f.partner.sex) : '',
+                    f.status && !['married', 'divorced'].includes(f.status) && isCoupleStatus(f.status)
+                      ? STATUS_LABEL[f.status]
+                      : '',
+                    f.marriage || f.marriagePlace
+                      ? `Married ${[f.marriage, f.marriagePlace].filter(Boolean).join(', ')}`
+                      : '',
+                    f.divorce
+                      ? `${f.status === 'annulled' ? 'Annulled' : f.status === 'separated' ? 'Separated' : 'Divorced'} ${f.divorce}`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
               )}
               {f.children.length > 0 && (

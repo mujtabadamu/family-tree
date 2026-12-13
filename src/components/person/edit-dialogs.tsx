@@ -1,13 +1,15 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useId, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search, UserPlus, Link2, Check } from 'lucide-react'
 import { Dialog } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input, Field, Select } from '@/components/ui/form'
-import { Avatar } from '@/components/ui/avatar'
-import { PersonFields, type PersonDefaults } from './person-fields'
+import { Avatar, Silhouette } from '@/components/ui/avatar'
+import { PersonFields, CompactPersonFields, type PersonDefaults } from './person-fields'
+import { PartnershipFields } from './partnership-fields'
+import type { PartnershipDefaults } from '@/lib/relationship'
 import { addRelative, updatePerson, deletePerson } from '@/app/actions/people'
 import { refreshGraph, useGraph } from '@/components/graph/graph-store'
 import { displayName, lifespan } from '@/lib/graph'
@@ -17,11 +19,14 @@ import { cn } from '@/lib/utils'
 export function EditPersonDialog({
   personId,
   defaults,
+  partnerships = [],
   open,
   onOpenChange,
 }: {
   personId: string
   defaults: PersonDefaults
+  /** This person's partnerships: relationship type, marriage, divorce. */
+  partnerships?: PartnershipDefaults[]
   open: boolean
   onOpenChange: (o: boolean) => void
 }) {
@@ -29,11 +34,89 @@ export function EditPersonDialog({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string>()
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [more, setMore] = useState(false)
   const router = useRouter()
+  const formId = useId()
+  const name = [defaults.givenName, defaults.surname].filter(Boolean).join(' ') || 'Unknown'
+  // A problem in a field behind "Edit more" opens it.
+  const showMore = more || !!(errors.photoUrl || errors.nickname || errors.notes)
+
+  const footer = (
+    <div className="flex items-center justify-between gap-3">
+      {confirmDelete ? (
+        <span className="flex items-center gap-2 text-[13px]">
+          Delete for everyone?
+          <Button
+            type="button"
+            variant="danger"
+            size="sm"
+            loading={pending}
+            onClick={() =>
+              start(async () => {
+                const res = await deletePerson(personId)
+                if (!res.ok) {
+                  setFormError(res.error)
+                  return
+                }
+                await refreshGraph()
+                onOpenChange(false)
+                router.push('/tree')
+              })
+            }
+          >
+            Delete
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
+            Cancel
+          </Button>
+        </span>
+      ) : (
+        <span className="flex items-center gap-4 text-[13px]">
+          <button type="button" onClick={() => setMore(m => !m)} className="font-medium text-brand hover:underline">
+            {showMore ? 'Fewer details' : 'Edit more (nickname, photo, bio…)'}
+          </button>
+          <button type="button" onClick={() => setConfirmDelete(true)} className="text-danger hover:underline">
+            Delete
+          </button>
+        </span>
+      )}
+      <div className="flex gap-2">
+        <Button type="button" variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
+          Cancel
+        </Button>
+        <Button type="submit" form={formId} size="sm" loading={pending}>
+          Save
+        </Button>
+      </div>
+    </div>
+  )
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Edit person" wide>
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Edit profile of ${name}`}
+      footer={footer}
+      aside={
+        <>
+          {defaults.photoUrl ? (
+            <Avatar
+              given={defaults.givenName}
+              surname={defaults.surname}
+              sex={defaults.sex}
+              photo={defaults.photoUrl}
+              size="xl"
+              className="ring-4 ring-card"
+            />
+          ) : (
+            <Silhouette sex={defaults.sex} className="size-28 rounded-full ring-4 ring-card" />
+          )}
+          <p className="text-[13px] font-semibold leading-snug text-ink">{name}</p>
+        </>
+      }
+    >
       <form
+        id={formId}
         action={fd =>
           start(async () => {
             const res = await updatePerson(personId, fd)
@@ -47,58 +130,11 @@ export function EditPersonDialog({
             onOpenChange(false)
           })
         }
-        className="space-y-6"
+        className="space-y-3"
       >
-        <PersonFields defaults={defaults} errors={errors} />
-        {formError && <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{formError}</p>}
-        <div className="flex items-center justify-between gap-3 border-t border-line pt-5">
-          {confirmDelete ? (
-            <span className="flex items-center gap-2 text-sm">
-              Delete for everyone?
-              <Button
-                type="button"
-                variant="danger"
-                size="sm"
-                loading={pending}
-                onClick={() =>
-                  start(async () => {
-                    const res = await deletePerson(personId)
-                    if (!res.ok) {
-                      setFormError(res.error)
-                      return
-                    }
-                    await refreshGraph()
-                    onOpenChange(false)
-                    router.push('/tree')
-                  })
-                }
-              >
-                Delete
-              </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
-                Cancel
-              </Button>
-            </span>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-danger hover:bg-danger-soft hover:text-danger"
-              onClick={() => setConfirmDelete(true)}
-            >
-              Delete person
-            </Button>
-          )}
-          <div className="flex gap-2">
-            <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" loading={pending}>
-              Save changes
-            </Button>
-          </div>
-        </div>
+        <CompactPersonFields defaults={defaults} errors={errors} more={showMore} />
+        <PartnershipFields partnerships={partnerships} errors={errors} />
+        {formError && <p className="rounded-md bg-danger-soft px-3 py-1.5 text-[13px] text-danger">{formError}</p>}
       </form>
     </Dialog>
   )

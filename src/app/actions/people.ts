@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache'
 import type { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
 import { requireRole, AuthError } from '@/lib/auth'
-import { dateSortKey, dateYear } from '@/lib/gedcom/dates'
+import { dateSortKey, dateYear, normalizeDateInput } from '@/lib/gedcom/dates'
+import { hasEnded, isCoupleStatus } from '@/lib/relationship'
 import { personInput, formDataToPerson, RELATIONS, type Relation } from '@/lib/validation'
 
 export type ActionResult<T = undefined> =
@@ -18,6 +19,43 @@ async function guard<T>(fn: () => Promise<ActionResult<T>>): Promise<ActionResul
     console.error(e)
     return { ok: false, error: 'Something went wrong. Please try again.' }
   }
+}
+
+/**
+ * Partnership fields from the edit form, named `fam.<familyId>.<field>`:
+ * relationship type, marriage date & place, divorce date (MyHeritage's edit box).
+ */
+function parsePartnerships(
+  fd: FormData,
+): { updates: Map<string, Prisma.FamilyUpdateManyMutationInput> } | { error: ActionResult<never> } {
+  const updates = new Map<string, Prisma.FamilyUpdateManyMutationInput>()
+  const fieldErrors: Record<string, string> = {}
+  for (const [key, value] of fd.entries()) {
+    const m = /^fam\.([\w-]{1,40})\.(status|marriageDate|marriagePlace|divorceDate)$/.exec(key)
+    if (!m || typeof value !== 'string') continue
+    const [, familyId, field] = m
+    const u = updates.get(familyId) ?? {}
+    const v = value.trim().slice(0, 300)
+    if (field === 'status') {
+      if (v && !isCoupleStatus(v)) fieldErrors[key] = 'Unknown relationship'
+      u.status = v || null
+    } else if (field === 'marriagePlace') {
+      u.marriagePlace = v || null
+    } else {
+      const date = v ? normalizeDateInput(v) : ''
+      if (v && !date) fieldErrors[key] = 'Use a date like 12 Mar 1950, 1950 or abt 1950'
+      if (field === 'marriageDate') {
+        u.marriageDate = date || null
+        u.marriageSort = date ? dateSortKey(date) : null
+      } else u.divorceDate = date || null
+    }
+    updates.set(familyId, u)
+  }
+  // A divorce date only belongs to an ended relationship.
+  for (const u of updates.values()) if (typeof u.status === 'string' && !hasEnded(u.status)) u.divorceDate = null
+  if (Object.keys(fieldErrors).length)
+    return { error: { ok: false, error: 'Please check the highlighted fields', fieldErrors } }
+  return { updates }
 }
 
 function bornLongAgo(date: string | null) {
@@ -56,7 +94,15 @@ export async function updatePerson(id: string, fd: FormData): Promise<ActionResu
     await requireRole('EDITOR')
     const { data, error } = parsePerson(fd)
     if (error) return error
-    await db.person.update({ where: { id }, data })
+    const partnerships = parsePartnerships(fd)
+    if ('error' in partnerships) return partnerships.error
+    await db.$transaction(async tx => {
+      await tx.person.update({ where: { id }, data })
+      for (const [familyId, fam] of partnerships.updates) {
+        // Only partnerships this person is part of.
+        await tx.family.updateMany({ where: { id: familyId, OR: [{ partner1Id: id }, { partner2Id: id }] }, data: fam })
+      }
+    })
     revalidateTree(id)
     return { ok: true }
   })

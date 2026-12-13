@@ -23,7 +23,7 @@ export interface PersonDefaults {
 }
 
 /** Shows how a typed date will be read, e.g. "abt 1950" → "c. 1950". */
-function DateField({
+export function DateField({
   name,
   label,
   defaultValue,
@@ -150,6 +150,209 @@ export function PersonFields({
           + More details (title, photo, notes…)
         </button>
       )}
+    </div>
+  )
+}
+
+// ── Compact editor (MyHeritage-style: everything on one screen) ─────────────
+
+export const small = 'h-8 rounded-md px-2.5 text-[13px] shadow-none'
+const label = 'block text-xs font-medium text-ink-soft'
+
+export function SmallField({
+  label: text,
+  error,
+  children,
+  className,
+}: {
+  label: string
+  error?: string
+  children: React.ReactNode
+  className?: string
+}) {
+  return (
+    <label className={className}>
+      <span className={label}>{text}</span>
+      <span className="mt-1 block">{children}</span>
+      {error && <span className="mt-0.5 block text-[11px] text-danger">{error}</span>}
+    </label>
+  )
+}
+
+/** A date input that only speaks up when it will save something different from what was typed. */
+export function SmallDateField({
+  name,
+  label: text,
+  defaultValue,
+  error,
+}: {
+  name: string
+  label: string
+  defaultValue?: string | null
+  error?: string
+}) {
+  const [value, setValue] = useState(defaultValue ? formatDate(defaultValue) : '')
+  const normalized = normalizeDateInput(value)
+  const shown = normalized ? formatDate(normalized) : ''
+  return (
+    <SmallField label={text} error={error}>
+      <Input
+        name={name}
+        value={value}
+        onChange={e => setValue(e.target.value)}
+        autoComplete="off"
+        placeholder="e.g. 12 Mar 1950, abt 1950"
+        className={small}
+      />
+      {value && shown && shown !== value && (
+        <span className="mt-0.5 block text-[11px] text-muted">
+          Saved as <b className="font-medium text-ink-soft">{shown}</b>
+        </span>
+      )}
+    </SmallField>
+  )
+}
+
+function Radio({
+  name,
+  value,
+  checked,
+  onChange,
+  children,
+}: {
+  name: string
+  value: string
+  checked: boolean
+  onChange: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <label className="flex cursor-pointer items-center gap-1.5 text-[13px] text-ink">
+      <input
+        type="radio"
+        name={name}
+        value={value}
+        checked={checked}
+        onChange={onChange}
+        className="size-3.5 accent-brand"
+      />
+      {children}
+    </label>
+  )
+}
+
+/**
+ * The person's details laid out to fit one screen: sex as radios, names, birth, living /
+ * deceased. Rarely used fields sit behind "Edit more" but stay in the form (just hidden),
+ * so saving never wipes them.
+ */
+export function CompactPersonFields({
+  defaults = {},
+  errors = {},
+  more,
+}: {
+  defaults?: PersonDefaults
+  errors?: Record<string, string>
+  more: boolean
+}) {
+  const [sex, setSex] = useState(defaults.sex ?? 'U')
+  const [living, setLiving] = useState(defaults.isLiving ?? true)
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-5">
+        {(['M', 'F', 'U'] as const).map(v => (
+          <Radio key={v} name="sex" value={v} checked={sex === v} onChange={() => setSex(v)}>
+            {v === 'M' ? 'Male' : v === 'F' ? 'Female' : 'Unknown'}
+          </Radio>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+        <SmallField label="First (and middle) name" error={errors.givenName}>
+          <Input name="givenName" defaultValue={defaults.givenName} autoFocus autoComplete="off" className={small} />
+        </SmallField>
+        <SmallField label="Surname">
+          <Input name="surname" defaultValue={defaults.surname} autoComplete="off" className={small} />
+        </SmallField>
+        <div className="grid grid-cols-2 gap-x-3">
+          <SmallField label="Prefix">
+            <Input name="prefix" defaultValue={defaults.prefix ?? ''} placeholder="Alhaji, Dr" className={small} />
+          </SmallField>
+          <SmallField label="Suffix">
+            <Input name="suffix" defaultValue={defaults.suffix ?? ''} className={small} />
+          </SmallField>
+        </div>
+        <SmallField label="Married name">
+          <Input name="marriedName" defaultValue={defaults.marriedName ?? ''} className={small} />
+        </SmallField>
+      </div>
+
+      <div className="grid grid-cols-2 gap-x-4 border-t border-line pt-3">
+        <SmallDateField
+          name="birthDate"
+          label="Birth date"
+          defaultValue={defaults.birthDate}
+          error={errors.birthDate}
+        />
+        <SmallField label="Birth place">
+          <Input name="birthPlace" defaultValue={defaults.birthPlace ?? ''} className={small} />
+        </SmallField>
+      </div>
+
+      <div className="space-y-2.5 border-t border-line pt-3">
+        <div className="flex gap-5">
+          <Radio name="lifeStatus" value="living" checked={living} onChange={() => setLiving(true)}>
+            Living
+          </Radio>
+          <Radio name="lifeStatus" value="deceased" checked={!living} onChange={() => setLiving(false)}>
+            Deceased
+          </Radio>
+          {living && <input type="hidden" name="isLiving" value="on" />}
+        </div>
+        {!living && (
+          <div className="grid grid-cols-2 gap-x-4 animate-fade-in">
+            <SmallDateField name="deathDate" label="Death date" defaultValue={defaults.deathDate} />
+            <SmallField label="Death place">
+              <Input name="deathPlace" defaultValue={defaults.deathPlace ?? ''} className={small} />
+            </SmallField>
+          </div>
+        )}
+      </div>
+
+      {/* "Edit more": hidden, not removed, so the values are always submitted. */}
+      <div hidden={!more} className="space-y-2.5 border-t border-line pt-3">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+          <SmallField label="Known as (nickname)">
+            <Input name="nickname" defaultValue={defaults.nickname ?? ''} className={small} />
+          </SmallField>
+          <SmallField label="Photo address" error={errors.photoUrl}>
+            <Input
+              name="photoUrl"
+              type="url"
+              defaultValue={defaults.photoUrl ?? ''}
+              placeholder="https://…"
+              className={small}
+            />
+          </SmallField>
+        </div>
+        <SmallField label="Notes & biography">
+          <Textarea
+            name="notes"
+            defaultValue={defaults.notes ?? ''}
+            rows={3}
+            className="min-h-0 rounded-md px-2.5 py-1.5 text-[13px] shadow-none"
+          />
+        </SmallField>
+        <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink">
+          <input
+            type="checkbox"
+            name="isPrivate"
+            defaultChecked={defaults.isPrivate}
+            className="size-3.5 accent-brand"
+          />
+          Keep private <span className="text-xs text-muted">— hidden from visitors who aren’t signed in</span>
+        </label>
+      </div>
     </div>
   )
 }

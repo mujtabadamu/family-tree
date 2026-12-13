@@ -12,6 +12,8 @@ export function Dialog({
   children,
   className,
   wide,
+  aside,
+  footer,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -20,7 +22,44 @@ export function Dialog({
   children: React.ReactNode
   className?: string
   wide?: boolean
+  /** A side column on the left (e.g. the person's photo), MyHeritage-style. Makes the dialog compact. */
+  aside?: React.ReactNode
+  /** Pinned under the content, always visible. */
+  footer?: React.ReactNode
 }) {
+  if (aside) {
+    return (
+      <D.Root open={open} onOpenChange={onOpenChange}>
+        <D.Portal>
+          <D.Overlay className="fixed inset-0 z-50 bg-ink/30 backdrop-blur-[2px] animate-fade-in" />
+          <D.Content
+            className={cn(
+              'fixed left-1/2 top-1/2 z-50 flex max-h-[96dvh] w-[calc(100vw-1.5rem)] max-w-[820px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-line bg-card shadow-lift animate-pop-in',
+              className,
+            )}
+          >
+            <aside className="hidden w-44 shrink-0 flex-col items-center gap-2 border-r border-line bg-paper px-4 pt-8 text-center sm:flex">
+              {aside}
+            </aside>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex items-start justify-between gap-4 px-5 pb-1 pt-4">
+                <D.Title className="text-lg font-semibold text-ink">{title}</D.Title>
+                <D.Description className="sr-only">{description ?? title}</D.Description>
+                <D.Close
+                  className="-mr-2 -mt-1 rounded-lg p-2 text-muted hover:bg-ink/5 hover:text-ink"
+                  aria-label="Close"
+                >
+                  <X className="size-4" />
+                </D.Close>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3 pt-2 scrollbar-thin">{children}</div>
+              {footer && <div className="border-t border-line px-5 py-3">{footer}</div>}
+            </div>
+          </D.Content>
+        </D.Portal>
+      </D.Root>
+    )
+  }
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>

@@ -6,6 +6,7 @@ import { GitBranch, Pencil, UserPlus, UserCheck } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { EditPersonDialog, AddRelativeDialog } from './edit-dialogs'
 import type { PersonDefaults } from './person-fields'
+import type { PartnershipDefaults } from '@/lib/relationship'
 import { setMyPerson } from '@/app/actions/people'
 import { refreshGraph, useGraph } from '@/components/graph/graph-store'
 
@@ -15,12 +16,14 @@ export function ProfileActions({
   signedIn,
   isMe,
   defaults,
+  partnerships,
 }: {
   personId: string
   canEdit: boolean
   signedIn: boolean
   isMe: boolean
   defaults: PersonDefaults
+  partnerships?: PartnershipDefaults[]
 }) {
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -57,7 +60,15 @@ export function ProfileActions({
           <UserCheck className="size-4" /> This is me
         </Button>
       )}
-      {editing && <EditPersonDialog open onOpenChange={setEditing} personId={personId} defaults={defaults} />}
+      {editing && (
+        <EditPersonDialog
+          open
+          onOpenChange={setEditing}
+          personId={personId}
+          defaults={defaults}
+          partnerships={partnerships}
+        />
+      )}
       {adding && (
         <AddRelativeDialog
           open

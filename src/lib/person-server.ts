@@ -58,6 +58,8 @@ export interface PersonDetail {
     marriagePlace?: string | null
     divorce?: string
     children: PersonRef[]
+    /** Raw values for the edit form (signed-in viewers only). */
+    raw?: { marriageDate: string | null; marriagePlace: string | null; divorceDate: string | null }
   }[]
   /** Raw values for the edit form. */
   raw: { birthDate: string | null; deathDate: string | null }
@@ -255,6 +257,9 @@ export async function getPersonDetail(id: string, viewer: CurrentUser | null): P
         marriagePlace: full ? f.marriagePlace : undefined,
         divorce: full ? formatDate(f.divorceDate) || undefined : undefined,
         children: f.children.map(c => toRef(c.child, viewer, c.pedigree)),
+        raw: full
+          ? { marriageDate: f.marriageDate, marriagePlace: f.marriagePlace, divorceDate: f.divorceDate }
+          : undefined,
       }
     }),
     raw: { birthDate: full ? p.birthDate : null, deathDate: full ? p.deathDate : null },
