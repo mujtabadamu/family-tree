@@ -168,7 +168,7 @@ describe('chart conventions', () => {
     }
   })
 
-  it('rounds connector corners', () => {
+  it('draws connectors with square elbows', () => {
     expect(
       roundedPath([
         [0, 0],
@@ -176,7 +176,7 @@ describe('chart conventions', () => {
         [100, 50],
         [100, 100],
       ]),
-    ).toBe('M0,0 L0,40 Q0,50 10,50 L90,50 Q100,50 100,60 L100,100')
+    ).toBe('M0,0 L0,50 L100,50 L100,100')
     // A straight drop stays straight.
     expect(
       roundedPath([
@@ -187,4 +187,90 @@ describe('chart conventions', () => {
       ]),
     ).toBe('M0,0 L0,100')
   })
+})
+
+describe('line conventions (MyHeritage)', () => {
+  // Dad & Mum are divorced; Dad remarried Wife2. Ann is their birth child, Ben is adopted.
+  // Ann was also raised by Foster parents (a second set of parents).
+  const payload: GraphPayload = {
+    version: '1',
+    people: [
+      { id: 'dad', given: 'Dad', surname: 'X', sex: 'M', living: false },
+      { id: 'mum', given: 'Mum', surname: 'X', sex: 'F', living: false },
+      { id: 'wife2', given: 'Wife', surname: 'Two', sex: 'F', living: false },
+      { id: 'ann', given: 'Ann', surname: 'X', sex: 'F', living: false },
+      { id: 'ben', given: 'Ben', surname: 'X', sex: 'M', living: false },
+      { id: 'fdad', given: 'Foster', surname: 'Dad', sex: 'M', living: false },
+      { id: 'fmum', given: 'Foster', surname: 'Mum', sex: 'F', living: false },
+    ],
+    families: [
+      {
+        id: 'f1',
+        p1: 'dad',
+        p2: 'mum',
+        status: 'divorced',
+        children: [{ id: 'ann' }, { id: 'ben', pedigree: 'adopted' }],
+      },
+      { id: 'f2', p1: 'dad', p2: 'wife2', status: 'married', children: [] },
+      { id: 'f3', p1: 'fdad', p2: 'fmum', children: [{ id: 'ann', pedigree: 'foster' }] },
+    ],
+  }
+  const g = new FamilyGraph(payload)
+  const opts = { ancestors: 2, descendants: 2, siblings: true, placeholders: false }
+  const styles = (l: Layout, kind: 'couple' | 'lineage') => l.links.filter(k => k.kind === kind).map(k => k.style)
+
+  it('draws a divorced couple dotted and a current marriage solid', () => {
+    const l = layoutTree(g, 'dad', opts)
+    expect(l.links.find(k => k.key.startsWith('c-dad-mum'))?.style).toBe('dotted')
+    expect(l.links.find(k => k.key.startsWith('c-dad-wife2'))?.style).toBe('solid')
+  })
+
+  it('gives each partner their own line, with ticks where it passes behind another partner', () => {
+    const l = layoutTree(g, 'dad', opts)
+    const ys = ['mum', 'wife2'].map(p => {
+      const d = l.links.find(k => k.key.startsWith(`c-dad-${p}`))!.d
+      return +/^M[-\d.]+,([-\d.]+)/.exec(d)![1]
+    })
+    expect(ys[0]).toBeGreaterThan(ys[1]) // nearest partner lowest, the next one above it
+    const startX = ['mum', 'wife2'].map(
+      p => /^M([-\d.]+)/.exec(l.links.find(k => k.key.startsWith(`c-dad-${p}`))!.d)![1],
+    )
+    expect(startX[0]).toBe(startX[1]) // both start at Dad's card
+    const ticks = l.links.find(k => k.key.startsWith('ct-dad-wife2'))!
+    expect(ticks.d.match(/M/g)).toHaveLength(2) // in and out of Mum's card
+    expect(l.links.some(k => k.key.startsWith('ct-dad-mum'))).toBe(false)
+  })
+
+  it('draws birth children solid and adopted children dashed', () => {
+    const l = layoutTree(g, 'dad', opts)
+    expect(styles(l, 'lineage').sort()).toEqual(['dashed', 'solid'])
+  })
+
+  it('shows an adopted focus person under dashed lines, with siblings on their own lines', () => {
+    const l = layoutTree(g, 'ben', opts)
+    expect(l.links.find(k => k.key === 'ac-ben-0')?.style).toBe('dotted') // parents divorced
+    expect(l.links.find(k => k.key === 'al-ben-0')?.style).toBe('solid') // Ann: birth
+    expect(l.links.find(k => k.key === 'al-ben-0-a')?.style).toBe('dashed') // Ben: adopted
+  })
+
+  it('marks a second set of parents with +1 and can switch to it', () => {
+    const l = layoutTree(g, 'ann', opts)
+    expect(l.nodes.find(n => n.id === 'ann')?.otherParents).toBe(1)
+    expect(l.nodes.some(n => n.id === 'dad')).toBe(true)
+    const foster = layoutTree(g, 'ann', { ...opts, parentChoice: { ann: 'f3' } })
+    expect(foster.nodes.some(n => n.id === 'fdad')).toBe(true)
+    expect(foster.nodes.some(n => n.id === 'dad')).toBe(false)
+    expect(foster.links.find(k => k.key === 'al-ann-0')?.style).toBe('dashed') // foster = not birth
+    const ped = layoutPedigree(g, 'ann', { generations: 2, placeholders: false, parentChoice: { ann: 'f3' } })
+    expect(ped.links.every(k => k.style === 'dashed')).toBe(true)
+  })
+})
+
+it('never shows a "+1" for people without a second set of parents', () => {
+  const g = new FamilyGraph(bigGraph(400))
+  for (const id of ['p0', 'p50', 'p200']) {
+    const l = layoutTree(g, id, { ancestors: 3, descendants: 3, siblings: true, placeholders: false })
+    for (const n of l.nodes) expect(n.otherParents ?? 0).toBeGreaterThanOrEqual(0)
+    expect(l.nodes.every(n => n.otherParents === undefined)).toBe(true)
+  }
 })

@@ -53,13 +53,19 @@ export function sectorPath(r0: number, r1: number, a0: number, a1: number): stri
   return `M${f(x0)},${f(y0)} A${r1},${r1} 0 ${large} 1 ${f(x1)},${f(y1)} L${f(x2)},${f(y2)} A${r0},${r0} 0 ${large} 0 ${f(x3)},${f(y3)} Z`
 }
 
-export function layoutFan(g: FamilyGraph, focusId: string, generations: number, showEmpty: boolean): FanLayout {
+export function layoutFan(
+  g: FamilyGraph,
+  focusId: string,
+  generations: number,
+  showEmpty: boolean,
+  parentChoice?: Record<string, string>,
+): FanLayout {
   const slots: FanSlot[] = []
   const start = -FAN_SWEEP / 2
 
   const walk = (childId: string | undefined, gen: number, index: number) => {
     if (gen > generations || !childId) return
-    const { father, mother } = g.parents(childId)
+    const { father, mother } = g.parents(childId, parentChoice)
     const span = FAN_SWEEP / 2 ** gen
     const r0 = ringRadius(gen),
       r1 = r0 + ringWidth(gen)

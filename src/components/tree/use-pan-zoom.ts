@@ -5,7 +5,7 @@
 // - trackpad two-finger scroll pans, pinch (ctrl+wheel) zooms
 // - a mouse wheel zooms around the cursor
 
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export interface Camera {
   x: number
@@ -18,6 +18,13 @@ const MAX_K = 2
 
 export function usePanZoom() {
   const viewport = useRef<HTMLDivElement>(null)
+  // The canvas element itself, as state: it appears only once the tree has loaded, and the
+  // listeners below must be attached then (a plain ref would never re-run the effect).
+  const [viewportEl, setViewportEl] = useState<HTMLDivElement | null>(null)
+  const viewportRef = useCallback((el: HTMLDivElement | null) => {
+    viewport.current = el
+    setViewportEl(el)
+  }, [])
   const world = useRef<HTMLDivElement>(null)
   const cam = useRef<Camera>({ x: 0, y: 0, k: 1 })
   const dragged = useRef(false)
@@ -84,7 +91,7 @@ export function usePanZoom() {
   )
 
   useEffect(() => {
-    const vp = viewport.current
+    const vp = viewportEl
     if (!vp) return
     const pointers = new Map<number, { x: number; y: number }>()
     let start: { x: number; y: number; cx: number; cy: number } | null = null
@@ -178,7 +185,7 @@ export function usePanZoom() {
       vp.removeEventListener('pointercancel', onUp)
       vp.removeEventListener('wheel', onWheel)
     }
-  }, [apply, viewport, zoomAt])
+  }, [apply, viewportEl, zoomAt])
 
-  return { viewport, world, cam, dragged, centerOn, fit, zoomBy, apply }
+  return { viewport, viewportRef, world, cam, dragged, centerOn, fit, zoomBy, apply }
 }

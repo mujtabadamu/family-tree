@@ -19,7 +19,12 @@ const COUPLE_GAP = 24
 const SIB_GAP = 28
 const ROW_H = CARD_H + 92
 const MAX_NODES = 1200
-const CORNER = 10
+const CORNER = 0 // square elbows, like MyHeritage
+// Couple lines: the nearest partner's line sits a little below the card centre; each
+// further partner gets its own line higher up, passing behind the partners in between.
+const COUPLE_Y0 = 10
+const COUPLE_STEP = 10
+const TICK = 4 // half-height of the end ticks where a couple line goes behind a card
 
 export type NodeRole = 'focus' | 'ancestor' | 'descendant' | 'partner' | 'sibling' | 'placeholder'
 
@@ -35,14 +40,24 @@ export interface LayoutNode {
   moreDown?: number
   /** Number of partners who are not drawn next to this card. */
   partners?: number
+  /** Other sets of parents (adoptive, step…) besides the ones drawn: the "+1" on the card. */
+  otherParents?: number
   placeholder?: { relation: 'father' | 'mother'; childId: string }
 }
+
+/**
+ * Line conventions (as in MyHeritage):
+ *  - solid  = biological parent → child, or a couple
+ *  - dashed = adoptive / foster / step parent → child, or a parent who isn't entered yet
+ *  - dotted = a divorced couple
+ */
+export type LineStyle = 'solid' | 'dashed' | 'dotted'
 
 export interface LayoutLink {
   key: string
   d: string
   kind: 'couple' | 'lineage'
-  dashed?: boolean
+  style: LineStyle
 }
 
 export interface Layout {
@@ -58,21 +73,26 @@ export interface LayoutOptions {
   descendants: number
   siblings: boolean
   placeholders: boolean
+  /** Which set of parents to draw for people who have several: personId → familyId. */
+  parentChoice?: Record<string, string>
 }
 
 type Pt = [number, number]
 interface RawLink {
   key: string
   kind: LayoutLink['kind']
-  dashed?: boolean
+  style?: LineStyle
   lines: Pt[][]
 }
+
+const isBirth = (pedigree?: string) => !pedigree || pedigree === 'birth'
 
 interface DTree {
   id: string
   partners: string[] // drawn beside the card
   hiddenPartners: number // shown as a badge
-  groups: { partner?: string; kids: DTree[]; dashed: boolean }[]
+  groups: { partner?: string; kids: DTree[]; adopted: boolean[] }[]
+  divorced: Set<string> // partners the person is divorced from
   width: number
   unitW: number
   moreDown: number
@@ -86,6 +106,13 @@ interface ATree {
   mother?: ATree
   width: number
   moreUp: boolean
+  adopted?: boolean // not a birth child of the parents drawn above
+  divorced?: boolean // the parents drawn above are divorced
+}
+
+/** Sets of parents beyond the first (adoptive, step…), or undefined when there are none. */
+function extraParents(g: FamilyGraph, id: string): number | undefined {
+  return Math.max(0, g.parentFamiliesOf(id).length - 1) || undefined
 }
 
 /** Partners of `id` other than `except`. */
@@ -114,10 +141,12 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
     budget--
     const fams = g.familiesOf(id)
     const all: string[] = []
+    const divorced = new Set<string>()
     for (const f of fams) {
       const p = g.partnerIn_(f, id)
       if (p && !all.includes(p)) all.push(p)
     }
+    for (const p of all) if (g.isDivorced(g.coupleFamily(id, p))) divorced.add(p)
     // Only the focus shows partner cards; everyone below gets a badge.
     const partners = depth === 0 ? all : []
     budget -= partners.length
@@ -128,12 +157,12 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
     if (depth < opts.descendants && budget > childCount) {
       const nextPath = new Set(path).add(id)
       for (const f of fams) {
-        const kids = f.children.filter(c => !nextPath.has(c.id)).map(c => buildD(c.id, depth + 1, nextPath))
-        if (kids.length)
+        const shown = f.children.filter(c => !nextPath.has(c.id))
+        if (shown.length)
           groups.push({
             partner: g.partnerIn_(f, id),
-            kids,
-            dashed: f.children.every(c => c.pedigree && c.pedigree !== 'birth'),
+            kids: shown.map(c => buildD(c.id, depth + 1, nextPath)),
+            adopted: shown.map(c => !isBirth(c.pedigree)),
           })
       }
     } else {
@@ -145,6 +174,7 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
       partners,
       hiddenPartners: all.length - partners.length,
       groups,
+      divorced,
       unitW,
       width: Math.max(unitW, kidsW),
       moreDown,
@@ -162,11 +192,17 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
       role,
       moreDown: t.moreDown || undefined,
       partners: t.hiddenPartners || undefined,
+      otherParents: role === 'descendant' ? extraParents(g, t.id) : undefined,
     })
     const partnerX = new Map<string, number>()
+    const partnerY = new Map<string, number>()
+    const step =
+      t.partners.length > 1 ? Math.min(COUPLE_STEP, (CARD_H / 2 + COUPLE_Y0 - 14) / (t.partners.length - 1)) : 0
     t.partners.forEach((p, i) => {
       const px = cx + (i + 1) * (CARD_W + COUPLE_GAP)
+      const ly = y + COUPLE_Y0 - i * step
       partnerX.set(p, px)
+      partnerY.set(p, ly)
       addNode({
         id: p,
         x: px,
@@ -174,18 +210,33 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
         role: 'partner',
         moreUp: g.parentFamily(p) ? true : undefined,
         partners: otherPartners(g, p, t.id) || undefined,
+        otherParents: extraParents(g, p),
       })
-      const from = i === 0 ? cx + CARD_W / 2 : px - CARD_W - COUPLE_GAP + CARD_W / 2
+      // One line per partner, from this person straight to them (behind any partner in between).
       links.push({
         key: `c-${t.id}-${p}-${y}`,
         kind: 'couple',
+        style: t.divorced.has(p) ? 'dotted' : 'solid',
         lines: [
           [
-            [from, y],
-            [px - CARD_W / 2, y],
+            [cx + CARD_W / 2, ly],
+            [px - CARD_W / 2, ly],
           ],
         ],
       })
+      // End ticks where the line disappears behind (and comes out of) a partner in between.
+      if (i > 0) {
+        const ticks: Pt[][] = []
+        for (let j = 0; j < i; j++) {
+          const jx = cx + (j + 1) * (CARD_W + COUPLE_GAP)
+          for (const ex of [jx - CARD_W / 2 - 3, jx + CARD_W / 2 + 3])
+            ticks.push([
+              [ex, ly - TICK],
+              [ex, ly + TICK],
+            ])
+        }
+        links.push({ key: `ct-${t.id}-${p}-${y}`, kind: 'couple', lines: ticks })
+      }
     })
 
     const allKids = t.groups.flatMap(gr => gr.kids)
@@ -196,19 +247,25 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
       const px = gr.partner !== undefined ? partnerX.get(gr.partner) : undefined
       // From the middle of the couple line, or from under the card.
       const sx = px !== undefined ? px - (CARD_W + COUPLE_GAP) / 2 : cx
-      const sy = px !== undefined ? y : y + CARD_H / 2
+      const sy = px !== undefined ? partnerY.get(gr.partner!)! : y + CARD_H / 2
       const busY = y + CARD_H / 2 + (ROW_H - CARD_H) / 2 - (px !== undefined ? (t.groups.length - 1 - gi) * 8 : 0)
       const centres: number[] = []
       for (const k of gr.kids) {
         centres.push(placeD(k, kx, y + ROW_H, 'descendant'))
         kx += k.width + SIB_GAP
       }
-      links.push({
-        key: `l-${t.id}-${gi}-${y}`,
-        kind: 'lineage',
-        dashed: gr.dashed,
-        lines: bus(sx, sy, busY, centres, childTop),
-      })
+      // Birth children on solid lines, adopted/foster/step children on dashed ones.
+      const birth = centres.filter((_, i) => !gr.adopted[i])
+      const other = centres.filter((_, i) => gr.adopted[i])
+      if (birth.length)
+        links.push({ key: `l-${t.id}-${gi}-${y}`, kind: 'lineage', lines: bus(sx, sy, busY, birth, childTop) })
+      if (other.length)
+        links.push({
+          key: `la-${t.id}-${gi}-${y}`,
+          kind: 'lineage',
+          style: 'dashed',
+          lines: bus(sx, sy, busY, other, childTop),
+        })
     })
     return cx
   }
@@ -216,7 +273,8 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
   // ── Ancestors ────────────────────────────────────────────────────────────
   const buildA = (id: string, depth: number, path: Set<string>): ATree => {
     budget--
-    const { father, mother } = g.parents(id)
+    const fam = g.parentFamilyFor(id, opts.parentChoice)
+    const { father, mother } = g.parentsIn(fam)
     const hasParents = !!(father || mother)
     if (depth >= opts.ancestors || path.has(id)) return { id, childId: id, width: CARD_W, moreUp: hasParents }
     const next = new Set(path).add(id)
@@ -231,7 +289,16 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
         ? { placeholder: 'mother' as const, childId: id, width: CARD_W, moreUp: false }
         : undefined
     const width = Math.max(CARD_W, (fT?.width ?? 0) + (mT?.width ?? 0) + (fT && mT ? COUPLE_GAP : 0))
-    return { id, childId: id, father: fT, mother: mT, width, moreUp: false }
+    return {
+      id,
+      childId: id,
+      father: fT,
+      mother: mT,
+      width,
+      moreUp: false,
+      adopted: !isBirth(g.pedigreeIn(fam, id)),
+      divorced: g.isDivorced(fam),
+    }
   }
 
   /** Lays out the parents above `t` within [left, left+width]; returns t's centre x. */
@@ -253,6 +320,7 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
           role: 'ancestor',
           moreUp: t.moreUp || undefined,
           partners: otherPartners(g, t.id!, coParent) || undefined,
+          otherParents: extraParents(g, t.id!),
         })
     }
     const py = y - ROW_H
@@ -260,23 +328,23 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
       links.push({
         key: `ac-${t.childId}-${y}`,
         kind: 'couple',
-        dashed: !!(t.father?.placeholder || t.mother?.placeholder),
+        style: t.father?.placeholder || t.mother?.placeholder ? 'dashed' : t.divorced ? 'dotted' : 'solid',
         lines: [
           [
-            [fx + CARD_W / 2, py],
-            [mx - CARD_W / 2, py],
+            [fx + CARD_W / 2, py + COUPLE_Y0],
+            [mx - CARD_W / 2, py + COUPLE_Y0],
           ],
         ],
       })
     }
     if (fx !== undefined || mx !== undefined) {
       const sx = fx !== undefined && mx !== undefined ? (fx + mx) / 2 : (fx ?? mx)!
-      const sy = fx !== undefined && mx !== undefined ? py : py + CARD_H / 2
-      const dashed = !!(t.father?.placeholder && t.mother?.placeholder)
+      const sy = fx !== undefined && mx !== undefined ? py + COUPLE_Y0 : py + CARD_H / 2
+      const dashed = !!(t.father?.placeholder && t.mother?.placeholder) || !!t.adopted
       links.push({
         key: `al-${t.childId}-${y}`,
         kind: 'lineage',
-        dashed,
+        style: dashed ? 'dashed' : 'solid',
         lines: bus(sx, sy, y - ROW_H / 2, [cx], y - CARD_H / 2),
       })
     }
@@ -293,8 +361,9 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
 
   // Siblings on either side of the focus unit, in birth order.
   const sibX: number[] = []
+  const sibIds: string[] = []
   if (opts.siblings) {
-    const fam = g.parentFamily(focusId)
+    const fam = g.parentFamilyFor(focusId, opts.parentChoice)
     if (fam) {
       const order = fam.children.map(c => c.id)
       const me = order.indexOf(focusId)
@@ -306,6 +375,7 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
       const unitRight = CARD_W / 2 + d.partners.length * (CARD_W + COUPLE_GAP)
       const sib = (id: string, x: number) => {
         sibX.push(x)
+        sibIds.push(id)
         addNode({
           id,
           x,
@@ -313,6 +383,7 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
           role: 'sibling',
           moreDown: g.children(id).length || undefined,
           partners: g.spouses(id).length || undefined,
+          otherParents: extraParents(g, id),
         })
       }
       older.forEach((id, i) => sib(id, -CARD_W / 2 - SIB_GAP - CARD_W / 2 - i * (CARD_W + SIB_GAP)))
@@ -330,12 +401,33 @@ export function layoutTree(g: FamilyGraph, focusId: string, opts: LayoutOptions)
     const last = links[links.length - 1]
     if (sibX.length && last?.key === `al-${focusId}-0`) {
       const [[sx, sy], [, busY]] = last.lines[0]
-      last.lines = bus(sx, sy, busY, [0, ...sibX], -CARD_H / 2)
+      if (last.style === 'dashed' && !a.adopted) {
+        // Only placeholder parents: one dashed line to everyone.
+        last.lines = bus(sx, sy, busY, [0, ...sibX], -CARD_H / 2)
+      } else {
+        // Each child gets a solid (birth) or dashed (adopted, step…) line.
+        const fam = g.parentFamilyFor(focusId, opts.parentChoice)
+        const kids = [{ id: focusId, x: 0 }, ...sibIds.map((id, i) => ({ id, x: sibX[i] }))]
+        const birth = kids.filter(c => isBirth(g.pedigreeIn(fam, c.id))).map(c => c.x)
+        const other = kids.filter(c => !isBirth(g.pedigreeIn(fam, c.id))).map(c => c.x)
+        links.pop()
+        if (birth.length)
+          links.push({ key: last.key, kind: 'lineage', style: 'solid', lines: bus(sx, sy, busY, birth, -CARD_H / 2) })
+        if (other.length)
+          links.push({
+            key: `${last.key}-a`,
+            kind: 'lineage',
+            style: 'dashed',
+            lines: bus(sx, sy, busY, other, -CARD_H / 2),
+          })
+      }
     }
   } else {
     const focus = nodes.find(n => n.role === 'focus')
     if (focus && g.parentFamily(focusId)) focus.moreUp = true
   }
+  const focusNode = nodes.find(n => n.role === 'focus')
+  if (focusNode) focusNode.otherParents = extraParents(g, focusId)
 
   return finish(nodes, links, 'v')
 }
@@ -353,19 +445,21 @@ interface PTree {
   mother?: PTree
   height: number
   moreUp: boolean
+  adopted?: boolean
 }
 
 export function layoutPedigree(
   g: FamilyGraph,
   focusId: string,
-  opts: { generations: number; placeholders: boolean },
+  opts: { generations: number; placeholders: boolean; parentChoice?: Record<string, string> },
 ): Layout {
   const nodes: LayoutNode[] = []
   const links: RawLink[] = []
   if (!g.get(focusId)) return finish(nodes, links, 'h')
 
   const build = (id: string, depth: number, path: Set<string>): PTree => {
-    const { father, mother } = g.parents(id)
+    const fam = g.parentFamilyFor(id, opts.parentChoice)
+    const { father, mother } = g.parentsIn(fam)
     if (depth >= opts.generations || path.has(id))
       return { id, childId: id, height: CARD_H, moreUp: !!(father || mother) }
     const next = new Set(path).add(id)
@@ -382,7 +476,15 @@ export function layoutPedigree(
         ? { placeholder: 'mother' as const, childId: id, height: CARD_H, moreUp: false }
         : undefined
     const height = Math.max(CARD_H, (fT?.height ?? 0) + (mT?.height ?? 0) + (fT && mT ? PED_VGAP : 0))
-    return { id, childId: id, father: fT, mother: mT, height, moreUp: false }
+    return {
+      id,
+      childId: id,
+      father: fT,
+      mother: mT,
+      height,
+      moreUp: false,
+      adopted: !isBirth(g.pedigreeIn(fam, id)),
+    }
   }
 
   const place = (t: PTree, top: number, depth: number, coParent?: string): number => {
@@ -409,6 +511,7 @@ export function layoutPedigree(
         role: depth === 0 ? 'focus' : 'ancestor',
         moreUp: t.moreUp || undefined,
         partners: (depth === 0 ? g.spouses(t.id!).length : otherPartners(g, t.id!, coParent)) || undefined,
+        otherParents: extraParents(g, t.id!),
       })
     const sx = x + CARD_W / 2,
       midX = sx + COL_GAP / 2,
@@ -423,8 +526,13 @@ export function layoutPedigree(
           [px, py],
         ])
     if (lines.length) {
-      const dashed = !!(t.father?.placeholder || !t.father) && !!(t.mother?.placeholder || !t.mother)
-      links.push({ key: `p-${t.childId}-${depth}-${Math.round(cy)}`, kind: 'lineage', dashed, lines })
+      const dashed = (!!(t.father?.placeholder || !t.father) && !!(t.mother?.placeholder || !t.mother)) || !!t.adopted
+      links.push({
+        key: `p-${t.childId}-${depth}-${Math.round(cy)}`,
+        kind: 'lineage',
+        style: dashed ? 'dashed' : 'solid',
+        lines,
+      })
     }
     return cy
   }
@@ -472,7 +580,12 @@ function finish(nodes: LayoutNode[], raw: RawLink[], orientation: Layout['orient
     maxY = Math.max(maxY, n.y + CARD_H / 2)
   }
   if (!nodes.length) minX = maxX = minY = maxY = 0
-  const links = raw.map(l => ({ key: l.key, kind: l.kind, dashed: l.dashed, d: l.lines.map(roundedPath).join(' ') }))
+  const links = raw.map(l => ({
+    key: l.key,
+    kind: l.kind,
+    style: l.style ?? 'solid',
+    d: l.lines.map(roundedPath).join(' '),
+  }))
   return { nodes, links, bounds: { minX, maxX, minY, maxY }, orientation }
 }
 
@@ -505,6 +618,10 @@ export function roundedPath(input: Pt[]): string {
     const l1 = Math.hypot(x - px, y - py),
       l2 = Math.hypot(nx - x, ny - y)
     const k = Math.min(CORNER, l1 / 2, l2 / 2)
+    if (k < 0.5) {
+      d += ` L${r(x)},${r(y)}`
+      continue
+    }
     const ax = x - ((x - px) / l1) * k,
       ay = y - ((y - py) / l1) * k
     const bx = x + ((nx - x) / l2) * k,

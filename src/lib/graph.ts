@@ -1,6 +1,7 @@
 // In-memory index over the compact graph: fast relative lookups for the tree
 // view, search and relationship naming. Pure: no React, no DB.
 
+import { hasEnded } from './relationship'
 import type { GraphPayload, GPerson, GFamily } from './graph-types'
 
 export class FamilyGraph {
@@ -43,12 +44,39 @@ export class FamilyGraph {
     return f.p1 === id ? f.p2 : f.p1
   }
 
-  parents(id: string): { father?: string; mother?: string } {
-    const f = this.parentFamily(id)
+  /**
+   * The parent family to draw for a person: `choice` (familyId per person) picks one of
+   * several sets of parents, otherwise the birth family.
+   */
+  parentFamilyFor(id: string, choice?: Record<string, string>): GFamily | undefined {
+    const fams = this.parentFamiliesOf(id)
+    return (choice?.[id] && fams.find(f => f.id === choice[id])) || fams[0]
+  }
+
+  /** How `childId` belongs to family `f`: birth (default), adopted, foster, step… */
+  pedigreeIn(f: GFamily | undefined, childId: string): string {
+    return f?.children.find(c => c.id === childId)?.pedigree || 'birth'
+  }
+
+  /** The couple of `f` has split up (divorced, separated, annulled): drawn with the broken line. */
+  isDivorced(f: GFamily | undefined): boolean {
+    return hasEnded(f?.status)
+  }
+
+  /** The family in which `a` and `b` are partners (latest one if several). */
+  coupleFamily(a: string, b: string): GFamily | undefined {
+    return this.familiesOf(a).findLast(f => this.partnerIn_(f, a) === b)
+  }
+
+  parents(id: string, choice?: Record<string, string>): { father?: string; mother?: string } {
+    return this.parentsIn(this.parentFamilyFor(id, choice))
+  }
+
+  /** Father and mother of a family, fixing husband/wife order when sex says otherwise. */
+  parentsIn(f: GFamily | undefined): { father?: string; mother?: string } {
     if (!f) return {}
     let father = f.p1,
       mother = f.p2
-    // Fix up husband/wife order when sex says otherwise.
     if (father && this.get(father)?.sex === 'F' && (!mother || this.get(mother)?.sex !== 'F'))
       [father, mother] = [mother, father]
     if (mother && this.get(mother)?.sex === 'M' && !father) [father, mother] = [mother, undefined]

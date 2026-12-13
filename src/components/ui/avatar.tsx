@@ -46,6 +46,7 @@ export function Avatar({
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
+          draggable={false}
           onError={() => setFailed(true)}
           className="size-full object-cover"
         />

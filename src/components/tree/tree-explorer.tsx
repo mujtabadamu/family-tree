@@ -32,6 +32,9 @@ import type { Relation } from '@/lib/validation'
 import { cn } from '@/lib/utils'
 
 const OPTS_KEY = 'tree-options-v2'
+// solid = birth / couple, dashed = adoptive·foster·step or not entered yet, dotted = divorced.
+// Dash lengths as measured on MyHeritage's chart (their divorce line is 5 on, 2 off).
+const DASH = { solid: undefined, dashed: '6 4', dotted: '5 2' } as const
 export type TreeView = 'family' | 'pedigree' | 'fan' | 'list'
 const VIEWS: { id: TreeView; label: string; icon: React.ReactNode }[] = [
   { id: 'family', label: 'Family', icon: <Network className="size-4" /> },
@@ -71,8 +74,10 @@ export function TreeExplorer({
   const [opts, setOpts] = useState(() => ({ ...DEFAULT_OPTS, view: initialView ?? DEFAULT_OPTS.view }))
   const [adding, setAdding] = useState<{ personId: string; relation?: Relation } | null>(null)
   const [editNonce, setEditNonce] = useState(0)
+  // People with several sets of parents (birth, adoptive, step…): which set the chart shows.
+  const [parentChoice, setParentChoice] = useState<Record<string, string>>({})
   const [showRelation, setShowRelation] = useState(false)
-  const { viewport, world, dragged, centerOn, fit, zoomBy } = usePanZoom()
+  const { viewport, viewportRef, world, dragged, centerOn, fit, zoomBy } = usePanZoom()
   const firstLayout = useRef(true)
 
   // Restore view options.
@@ -96,20 +101,20 @@ export function TreeExplorer({
   const scene = useMemo((): Scene | null => {
     if (!graph || !effectiveFocus || view === 'list') return null
     if (view === 'fan') {
-      const fan = layoutFan(graph, effectiveFocus, fanGens, canEdit)
+      const fan = layoutFan(graph, effectiveFocus, fanGens, canEdit, parentChoice)
       return { kind: 'fan', fan, bounds: fan.bounds, shown: 1 + fan.slots.filter(s => s.id).length }
     }
     const layout =
       view === 'pedigree'
-        ? layoutPedigree(graph, effectiveFocus, { generations: pedigreeGens, placeholders: canEdit })
-        : layoutTree(graph, effectiveFocus, { ancestors, descendants, siblings, placeholders: canEdit })
+        ? layoutPedigree(graph, effectiveFocus, { generations: pedigreeGens, placeholders: canEdit, parentChoice })
+        : layoutTree(graph, effectiveFocus, { ancestors, descendants, siblings, placeholders: canEdit, parentChoice })
     return {
       kind: 'cards',
       layout,
       bounds: layout.bounds,
       shown: new Set(layout.nodes.map(n => n.id).filter(Boolean)).size,
     }
-  }, [graph, effectiveFocus, view, ancestors, descendants, siblings, pedigreeGens, fanGens, canEdit])
+  }, [graph, effectiveFocus, view, ancestors, descendants, siblings, pedigreeGens, fanGens, canEdit, parentChoice])
 
   // Keep the URL in sync without a navigation.
   useEffect(() => {
@@ -187,6 +192,15 @@ export function TreeExplorer({
   const onCanvasClick = (e: React.MouseEvent) => {
     if (dragged.current) return
     const t = e.target as HTMLElement
+    // "+1": show this person's next set of parents (e.g. adoptive instead of biological).
+    const other = t.closest<HTMLElement>('[data-parents]')?.dataset.parents
+    if (other && graph) {
+      const fams = graph.parentFamiliesOf(other)
+      const current = graph.parentFamilyFor(other, parentChoice)
+      const next = fams[(fams.indexOf(current!) + 1) % fams.length]
+      setParentChoice(c => ({ ...c, [other]: next.id }))
+      return
+    }
     const expand = t.closest<HTMLElement>('[data-expand]')?.dataset.expand
     if (expand) {
       focusOn(expand)
@@ -286,7 +300,7 @@ export function TreeExplorer({
           </div>
         )}
         <div
-          ref={viewport}
+          ref={viewportRef}
           onClick={onCanvasClick}
           className="relative h-full cursor-grab touch-none select-none overflow-hidden bg-paper [background-image:radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:22px_22px]"
         >
@@ -307,10 +321,10 @@ export function TreeExplorer({
                       key={l.key}
                       d={l.d}
                       fill="none"
-                      stroke="#a9aba4"
-                      strokeWidth={1.5}
-                      strokeDasharray={l.dashed ? '5 5' : undefined}
-                      strokeLinecap="round"
+                      stroke="#999"
+                      strokeWidth={1}
+                      strokeDasharray={DASH[l.style]}
+                      strokeLinecap="butt"
                       strokeLinejoin="round"
                       className="animate-fade-in"
                     />
