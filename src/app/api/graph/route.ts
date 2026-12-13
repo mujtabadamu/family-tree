@@ -1,7 +1,10 @@
-import { gzipSync } from 'node:zlib'
 import { getCurrentUser } from '@/lib/auth'
 import { loadGraph, treeVersion } from '@/lib/graph-server'
 
+// The whole tree in one response. It is a few MB of very repetitive JSON for large
+// families; compression is left to the host (`next start` and Vercel both gzip it).
+// Compressing here as well breaks on Vercel, which does not pass a function's own
+// Content-Encoding through, so the browser receives raw gzip bytes as "JSON".
 export async function GET(req: Request) {
   const viewer = await getCurrentUser()
   // ETag lets the browser revalidate cheaply: unchanged trees return 304.
@@ -9,16 +12,9 @@ export async function GET(req: Request) {
   const headers: Record<string, string> = {
     ETag: etag,
     'Cache-Control': 'private, no-cache',
-    Vary: 'Cookie, Accept-Encoding',
+    Vary: 'Cookie',
   }
   if (req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers })
 
-  const json = JSON.stringify(await loadGraph(viewer))
-  // The whole tree is a few MB of very repetitive JSON for large families: compress it (≈10× smaller).
-  if (/\bgzip\b/.test(req.headers.get('accept-encoding') ?? '') && json.length > 2048) {
-    return new Response(gzipSync(json, { level: 6 }), {
-      headers: { ...headers, 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' },
-    })
-  }
-  return new Response(json, { headers: { ...headers, 'Content-Type': 'application/json' } })
+  return Response.json(await loadGraph(viewer), { headers })
 }
