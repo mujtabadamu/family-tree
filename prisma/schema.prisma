@@ -1,0 +1,245 @@
+// Family tree data model (PostgreSQL).
+// Mirrors GEDCOM's structure: people belong to families as partners or children,
+// which handles remarriage, half-siblings, single parents and adoption cleanly.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url       = env("DATABASE_URL")
+  // Neon: DATABASE_URL is the pooled address (-pooler), DATABASE_URL_UNPOOLED the
+  // direct one (used for migrations). For a local Postgres set both to the same URL.
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+// ─── Auth ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  VIEWER
+  EDITOR
+  ADMIN
+}
+
+model User {
+  id            String     @id @default(cuid())
+  name          String?
+  email         String     @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  role          Role       @default(VIEWER)
+  personId      String?    // "this is me" link into the tree
+  accounts      Account[]
+  sessions      Session[]
+  imports       ImportJob[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─── Tree ────────────────────────────────────────────────────────────────────
+
+enum Sex {
+  M
+  F
+  U
+}
+
+model Person {
+  id          String   @id @default(cuid())
+  uid         String?  @unique // MyHeritage _UID: stable across re-imports
+  xref        String?          // GEDCOM xref from the last import (@I123@)
+  givenName   String   @default("")
+  surname     String   @default("")
+  marriedName String?
+  nickname    String?
+  prefix      String?
+  suffix      String?
+  sex         Sex      @default(U)
+  isLiving    Boolean  @default(true)
+  isPrivate   Boolean  @default(false)
+
+  // Vital facts kept on the person for fast lists and tree cards.
+  birthDate   String?  // raw GEDCOM date phrase
+  birthSort   Int?     // YYYYMMDD for sorting / filtering
+  birthPlace  String?
+  deathDate   String?
+  deathSort   Int?
+  deathPlace  String?
+
+  photoUrl    String?
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  events      Event[]
+  media       Media[]
+  citations   Citation[]
+  asPartner1  Family[]      @relation("Partner1")
+  asPartner2  Family[]      @relation("Partner2")
+  childOf     FamilyChild[]
+
+  @@index([surname, givenName])
+  @@index([birthSort])
+}
+
+model Family {
+  id            String   @id @default(cuid())
+  uid           String?
+  xref          String?
+  partner1Id    String?
+  partner2Id    String?
+  status        String?  // married | divorced | separated | partners
+  marriageDate  String?
+  marriageSort  Int?
+  marriagePlace String?
+  divorceDate   String?
+  notes         String?  @db.Text
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  partner1  Person?       @relation("Partner1", fields: [partner1Id], references: [id], onDelete: SetNull)
+  partner2  Person?       @relation("Partner2", fields: [partner2Id], references: [id], onDelete: SetNull)
+  children  FamilyChild[]
+  events    Event[]
+  citations Citation[]
+
+  @@index([partner1Id])
+  @@index([partner2Id])
+}
+
+model FamilyChild {
+  familyId  String
+  childId   String
+  pedigree  String? // null = birth | adopted | foster | step
+  sortOrder Int     @default(0)
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  child  Person @relation(fields: [childId], references: [id], onDelete: Cascade)
+
+  @@id([familyId, childId])
+  @@index([childId])
+}
+
+model Event {
+  id        String  @id @default(cuid())
+  personId  String?
+  familyId  String?
+  tag       String  // GEDCOM tag (OCCU, RESI, EVEN, _MILT, ...)
+  label     String? // TYPE for EVEN/FACT
+  date      String?
+  dateSort  Int?
+  place     String?
+  value     String? @db.Text
+  notes     String? @db.Text
+  latitude  Float?
+  longitude Float?
+  sortOrder Int     @default(0)
+
+  person    Person?    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  family    Family?    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  citations Citation[]
+
+  @@index([personId])
+  @@index([familyId])
+}
+
+model Source {
+  id          String     @id @default(cuid())
+  xref        String?
+  title       String
+  author      String?
+  publication String?    @db.Text
+  text        String?    @db.Text
+  url         String?
+  citations   Citation[]
+}
+
+// A citation hangs off exactly one of: person, family, event,
+// or a person's vital fact (personId + fact = BIRT/DEAT).
+model Citation {
+  id       String  @id @default(cuid())
+  sourceId String?
+  personId String?
+  familyId String?
+  eventId  String?
+  fact     String? // BIRT | DEAT | MARR | DIV for vital facts
+  page     String? @db.Text
+  text     String? @db.Text
+
+  source Source? @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  person Person? @relation(fields: [personId], references: [id], onDelete: Cascade)
+  family Family? @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  event  Event?  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([personId])
+  @@index([eventId])
+  @@index([familyId])
+}
+
+model Media {
+  id        String  @id @default(cuid())
+  personId  String
+  url       String
+  title     String?
+  format    String?
+  isPrimary Boolean @default(false)
+  sortOrder Int     @default(0)
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([personId])
+}
+
+// ─── Import history ──────────────────────────────────────────────────────────
+
+model ImportJob {
+  id         String    @id @default(cuid())
+  createdAt  DateTime  @default(now())
+  appliedAt  DateTime?
+  userId     String?
+  fileName   String
+  fileSize   Int
+  status     String    // preview | applied | failed | discarded
+  source     String?   // HEAD.SOUR, e.g. MYHERITAGE
+  content    String    @db.Text
+  summary    Json
+  error      String?   @db.Text
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
